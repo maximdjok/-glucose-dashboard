@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101722">
+  <title>Панель здоровья — макет</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="dashboard">
+    <section class="details">
+      <article class="card weather-card">
+        <div class="weather-head">
+          <div>
+            <div class="card-label">Погода · Москва</div>
+            <div class="temperature">−2°</div>
+            <div class="condition">Облачно</div>
+          </div>
+          <div class="weather-icon" aria-hidden="true"><span></span></div>
+        </div>
+        <div class="weather-meta">
+          <div><small>ОЩУЩАЕТСЯ</small><strong>−5°</strong></div>
+          <div><small>ВЕТЕР</small><strong>3 м/с</strong></div>
+          <div><small>ВЛАЖНОСТЬ</small><strong>81%</strong></div>
+        </div>
+      </article>
+
+      <article class="card clock-card">
+        <div class="clock-content">
+          <div class="clock" aria-label="Аналоговые часы">
+            <span class="n" style="--i:0">12</span><span class="n" style="--i:1">1</span>
+            <span class="n" style="--i:2">2</span><span class="n" style="--i:3">3</span>
+            <span class="n" style="--i:4">4</span><span class="n" style="--i:5">5</span>
+            <span class="n" style="--i:6">6</span><span class="n" style="--i:7">7</span>
+            <span class="n" style="--i:8">8</span><span class="n" style="--i:9">9</span>
+            <span class="n" style="--i:10">10</span><span class="n" style="--i:11">11</span>
+            <i class="hand hour" id="hourHand"></i>
+            <i class="hand minute" id="minuteHand"></i>
+            <i class="hand second" id="secondHand"></i>
+            <b class="pin"></b>
+          </div>
+          <div class="date-copy">
+            <strong id="date">4 декабря</strong>
+            <div class="week" id="week" aria-label="Дни недели">
+              <span data-day="1">Пн</span><span data-day="2">Вт</span><span data-day="3">Ср</span>
+              <span data-day="4">Чт</span><span data-day="5">Пт</span>
+              <span class="weekend" data-day="6">Сб</span><span class="weekend" data-day="0">Вс</span>
+            </div>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <section class="glucose card" aria-label="Уровень глюкозы">
+      <div class="chart-wrap">
+        <div class="chart-title"><span>Последние 3 часа</span><span class="live"><i></i> обновлено сейчас</span></div>
+        <div class="range-label top">130</div>
+        <div class="range-label bottom">80</div>
+        <svg class="chart" viewBox="0 0 560 220" role="img" aria-label="Демонстрационный график за последние три часа">
+          <defs>
+            <linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#78a982" stop-opacity=".20"/><stop offset="1" stop-color="#78a982" stop-opacity="0"/></linearGradient>
+            <clipPath id="high-zone"><rect width="560" height="70"/></clipPath>
+            <clipPath id="good-zone"><rect y="70" width="560" height="92"/></clipPath>
+            <clipPath id="low-zone"><rect y="162" width="560" height="58"/></clipPath>
+          </defs>
+          <path class="target" d="M0 70H560V162H0Z"/>
+          <path class="area" d="M0 137 C42 132 64 148 94 174 S145 186 177 151 S226 82 271 92 S323 53 359 47 S401 83 433 102 S482 135 517 118 S544 93 560 98 L560 220H0Z"/>
+          <path class="line high" clip-path="url(#high-zone)" d="M0 137 C42 132 64 148 94 174 S145 186 177 151 S226 82 271 92 S323 53 359 47 S401 83 433 102 S482 135 517 118 S544 93 560 98"/>
+          <path class="line good" clip-path="url(#good-zone)" d="M0 137 C42 132 64 148 94 174 S145 186 177 151 S226 82 271 92 S323 53 359 47 S401 83 433 102 S482 135 517 118 S544 93 560 98"/>
+          <path class="line low" clip-path="url(#low-zone)" d="M0 137 C42 132 64 148 94 174 S145 186 177 151 S226 82 271 92 S323 53 359 47 S401 83 433 102 S482 135 517 118 S544 93 560 98"/>
+          <circle class="current-point" cx="560" cy="98" r="8"/>
+        </svg>
+        <div class="times"><span>3 часа назад</span><span>2 часа</span><span>1 час</span><span>Сейчас</span></div>
+      </div>
+      <div class="glucose-copy">
+        <div class="reading-row"><strong>112</strong><div class="trend" aria-label="стабильно">→</div></div>
+        <div class="unit">мг/дл</div>
+        <div class="status"><span></span> В целевом диапазоне</div>
+      </div>
+    </section>
+
+    <p class="demo-note">Демонстрационный макет · данные глюкозы и погоды пока не подключены</p>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
