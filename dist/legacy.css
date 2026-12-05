@@ -1,0 +1,35 @@
+/* Conservative fallback for Safari 9 / iOS 9.3.6. */
+html, body { margin:0; padding:0; background:#0c1119; color:#f5f8fb; font-family:Arial, Helvetica, sans-serif; }
+body { min-height:100%; }
+.dashboard { width:92%; max-width:1100px; margin:0 auto; padding:24px 4%; }
+.details { display:block; margin-top:0; }
+.card { display:block; overflow:hidden; border:1px solid #273444; border-radius:20px; background:#151d29; box-shadow:none; }
+.weather-card, .clock-card { min-height:220px; padding:24px; margin:0 0 16px; }
+.glucose { display:block; min-height:0; margin-top:0; padding:24px; }
+.glucose .chart-wrap { display:block; width:100%; margin:0 0 20px; }
+.glucose .glucose-copy { display:block; width:100%; padding:0; }
+.chart-title { display:block; min-height:30px; }
+.periods { display:inline-block; }
+.period { display:inline-block; margin-right:4px; }
+.live { float:right; }
+.clock-content { display:block; text-align:center; }
+.clock { display:inline-block; vertical-align:middle; }
+.date-copy { display:inline-block; vertical-align:middle; margin-left:20px; text-align:left; }
+.week span { display:inline-block; }
+.weather-head { display:block; min-height:94px; }
+.weather-head > div { display:inline-block; vertical-align:top; }
+.weather-icon { float:right; }
+.weather-meta { display:block; clear:both; padding-top:16px; }
+.weather-meta div { display:inline-block; width:31%; vertical-align:top; }
+.reading-row { white-space:nowrap; }
+.reading-row strong { font-size:84px; }
+.trend { display:inline-block; text-align:center; vertical-align:middle; line-height:56px; }
+.times { position:relative; height:18px; }
+.times span { position:absolute; }
+@media (max-width:700px) {
+  .dashboard { width:94%; padding:18px 3%; }
+  .clock-content { text-align:center; }
+  .clock { display:block; margin:0 auto 18px; }
+  .date-copy { display:block; margin:0; text-align:center; }
+  .live { float:none; display:block; margin-top:8px; }
+}

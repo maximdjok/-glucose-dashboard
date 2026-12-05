@@ -1,0 +1,13 @@
+{
+  "name": "Монитор глюкозы",
+  "short_name": "Глюкоза",
+  "lang": "ru",
+  "start_url": "/?home=1",
+  "display": "standalone",
+  "background_color": "#0c1119",
+  "theme_color": "#101722",
+  "icons": [
+    { "src": "/icon-180.png?v=monitor1", "sizes": "180x180", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/icon.svg?v=monitor1", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

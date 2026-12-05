@@ -1,28 +1,162 @@
-const hourHand = document.querySelector('#hourHand');
-const minuteHand = document.querySelector('#minuteHand');
-const secondHand = document.querySelector('#secondHand');
-const dateLabel = document.querySelector('#date');
+/* ES5-style client code for older Safari/iPad browsers. */
+(function () {
+  var APP_VERSION = '2026-12-05-canvas25';
+  var hourHand = document.getElementById('hourHand');
+  var minuteHand = document.getElementById('minuteHand');
+  var secondHand = document.getElementById('secondHand');
+  var hourHand2 = document.getElementById('hourHand2');
+  var minuteHand2 = document.getElementById('minuteHand2');
+  var secondHand2 = document.getElementById('secondHand2');
+  var dateLabel = document.getElementById('date');
+  var dateLabel2 = document.getElementById('date2');
+  var glucoseValue = document.getElementById('glucoseValue');
+  var glucoseUnit = document.getElementById('glucoseUnit');
+  var glucoseTrend = document.getElementById('glucoseTrend');
+  var chartArea = document.getElementById('glucoseArea');
+  var chartTimes = document.getElementById('chartTimes');
+  var currentPoint = document.getElementById('currentPoint');
+  var glucoseDots = document.getElementById('glucoseDots');
+  var targetBand = document.querySelector('.chart .target');
+  var topRangeLabel = document.querySelector('.range-label.top');
+  var bottomRangeLabel = document.querySelector('.range-label.bottom');
+  var updatedLabel = document.getElementById('updatedLabel');
+  var temperature = document.getElementById('temperature');
+  var condition = document.getElementById('condition');
+  var feelsLike = document.getElementById('feelsLike');
+  var wind = document.getElementById('wind');
+  var humidity = document.getElementById('humidity');
+  var glucoseValue2 = document.getElementById('glucoseValue2');
+  var glucoseText2 = document.getElementById('glucoseText2');
+  var glucoseTrend2 = document.getElementById('glucoseTrend2');
+  var temperature2 = document.getElementById('temperature2');
+  var condition2 = document.getElementById('condition2');
+  var feelsLike2 = document.getElementById('feelsLike2');
+  var wind2 = document.getElementById('wind2');
+  var humidity2 = document.getElementById('humidity2');
+  var currentDashboard = 0;
+  var userAgent = navigator.userAgent || '';
+  /* iOS 9 Safari can preserve an unknown display value in CSSStyleDeclaration
+     even though it cannot render that layout. Never select Grid on that engine. */
+  var oldIosSafari = /(?:iPad|iPhone).*OS (?:7|8|9)_/i.test(userAgent) &&
+    /Safari/i.test(userAgent) && !/CriOS|FxiOS|EdgiOS/i.test(userAgent);
+  if (oldIosSafari) document.documentElement.className += ' old-ios-safari';
+  var gridSupported = false;
+  (function () {
+    if (oldIosSafari) return;
+    var probe = document.createElement('div');
+    probe.style.display = 'grid';
+    gridSupported = probe.style.display === 'grid';
+  }());
+  var selectedHours = 3;
+  var latestData = null;
 
-function moscowParts() {
-  const parts = new Intl.DateTimeFormat('ru-RU', {
-    timeZone: 'Europe/Moscow', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
-  }).formatToParts(new Date());
-  return Object.fromEntries(parts.map(({ type, value }) => [type, value]));
-}
+  function fitViewport() {
+    var dashboard = document.querySelector('.dashboard');
+    var vw = window.innerWidth, vh = window.innerHeight;
+    if (!dashboard || !vw || !vh) return;
+    var landscape = vw > vh, baseW = landscape ? 800 : 430;
+    /* Match the composition canvas to the visible viewport instead of leaving letterbox bands. */
+    var baseH = landscape
+      ? Math.max(360, Math.min(620, Math.round(baseW * vh / vw)))
+      : Math.max(760, Math.min(1000, Math.round(baseW * vh / vw)));
+    var scale = Math.min(vw / baseW, vh / baseH);
+    dashboard.setAttribute('data-orientation', landscape ? 'landscape' : 'portrait');
+    dashboard.style.width = baseW + 'px';
+    dashboard.style.height = baseH + 'px';
+    dashboard.style.left = Math.max(0, (vw - baseW * scale) / 2) + 'px';
+    dashboard.style.top = Math.max(0, (vh - baseH * scale) / 2) + 'px';
+    var transform = 'scale(' + scale.toFixed(4) + ')';
+    dashboard.style.webkitTransform = transform;
+    dashboard.style.transform = transform;
+    var second = document.querySelector('.dashboard-second');
+    if (second) { second.setAttribute('data-orientation', landscape ? 'landscape' : 'portrait'); second.style.width = baseW + 'px'; second.style.height = baseH + 'px'; second.style.left = dashboard.style.left; second.style.top = dashboard.style.top; second.style.webkitTransform = transform; second.style.transform = transform; }
+    var detailsBase = landscape ? Math.max(190, Math.min(230, Math.round(baseH * .34))) : 480;
+    var details = dashboard.querySelector('.details');
+    if (details) details.style.flexBasis = detailsBase + 'px';
+    var plot = dashboard.querySelector('.chart');
+    if (plot) {
+      var glucoseBase = baseH - (landscape ? 24 + 10 : 32 + 12) - detailsBase;
+      var chartSpace = glucoseBase - (landscape ? 28 + 18 + 14 : 32 + 18 + 14);
+      plot.style.height = landscape ? Math.max(96, Math.min(220, chartSpace)) + 'px' : Math.max(92, Math.min(150, Math.round(baseH * .15))) + 'px';
+    }
+  }
 
-function updateClock() {
-  const p = moscowParts();
-  const h = Number(p.hour) % 12;
-  const m = Number(p.minute);
-  const s = Number(p.second);
-  hourHand.style.transform = `translateX(-50%) rotate(${h * 30 + m / 2}deg)`;
-  minuteHand.style.transform = `translateX(-50%) rotate(${m * 6 + s / 10}deg)`;
-  secondHand.style.transform = `translateX(-50%) rotate(${s * 6}deg)`;
-  const now = new Date();
-  dateLabel.textContent = new Intl.DateTimeFormat('ru-RU', { timeZone: 'Europe/Moscow', day: 'numeric', month: 'long' }).format(now);
-  const weekdayNumber = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/Moscow', weekday: 'short' }).formatToParts(now).find(p => p.type === 'weekday') ? new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/Moscow', weekday: 'short' }).format(now) === 'Sun' ? 0 : ['Mon','Tue','Wed','Thu','Fri','Sat'].indexOf(new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/Moscow', weekday: 'short' }).format(now)) + 1 : 0);
-  document.querySelectorAll('#week span').forEach(el => el.classList.toggle('current', Number(el.dataset.day) === weekdayNumber));
-}
-
-updateClock();
-setInterval(updateClock, 1000);
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
+  function moscowDate() { return new Date(new Date().getTime() + 3 * 60 * 60 * 1000); }
+  function updateClock() {
+    var d = moscowDate(), h = d.getUTCHours(), m = d.getUTCMinutes(), s = d.getUTCSeconds();
+    var hourTransform = 'translateX(-50%) rotate(' + ((h % 12) * 30 + m / 2) + 'deg)';
+    var minuteTransform = 'translateX(-50%) rotate(' + (m * 6 + s / 10) + 'deg)';
+    var secondTransform = 'translateX(-50%) rotate(' + (s * 6) + 'deg)';
+    hourHand.setAttribute('transform', 'rotate(' + ((h % 12) * 30 + m / 2) + ',120,120)');
+    minuteHand.setAttribute('transform', 'rotate(' + (m * 6 + s / 10) + ',120,120)');
+    secondHand.setAttribute('transform', 'rotate(' + (s * 6) + ',120,120)');
+    if (hourHand2) { hourHand2.setAttribute('transform', 'rotate(' + ((h % 12) * 30 + m / 2) + ',120,120)'); minuteHand2.setAttribute('transform', 'rotate(' + (m * 6 + s / 10) + ',120,120)'); secondHand2.setAttribute('transform', 'rotate(' + (s * 6) + ',120,120)'); }
+    var months = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+    dateLabel.textContent = d.getUTCDate() + ' ' + months[d.getUTCMonth()];
+    if (dateLabel2) dateLabel2.textContent = d.getUTCDate() + ' ' + months[d.getUTCMonth()];
+    var day = d.getUTCDay(), days = document.querySelectorAll('#week span');
+    for (var i = 0; i < days.length; i++) { var has = Number(days[i].getAttribute('data-day')) === day; days[i].className = has ? (days[i].className.indexOf('current') < 0 ? days[i].className + ' current' : days[i].className) : days[i].className.replace(' current', ''); }
+  }
+  function requestJson(path, done) {
+    var xhr = new XMLHttpRequest(); xhr.open('GET', path, true); xhr.setRequestHeader('Cache-Control', 'no-cache');
+    xhr.onreadystatechange = function () { if (xhr.readyState === 4) { if (xhr.status >= 200 && xhr.status < 300) { try { done(null, JSON.parse(xhr.responseText)); } catch (e) { done(e); } } else done(new Error('request failed')); } };
+    xhr.send(null);
+  }
+  function checkForUpdate() {
+    requestJson('/api/version?ts=' + new Date().getTime(), function (err, data) {
+      if (!err && data && data.version && data.version !== APP_VERSION) window.location.replace(window.location.pathname + '?v=' + new Date().getTime());
+    });
+  }
+  function renderChart(data) {
+    if (!data || !data.points || !data.points.length) return;
+    var end = new Date().getTime(), start = end - selectedHours * 3600000, points = [], i;
+    for (i = 0; i < data.points.length; i++) if (data.points[i].time >= start && data.points[i].time <= end) points.push(data.points[i]);
+    if (!points.length) return;
+    var width = 560, height = 220, dataMin = points[0].value, dataMax = points[0].value;
+    for (i = 1; i < points.length; i++) { dataMin = Math.min(dataMin, points[i].value); dataMax = Math.max(dataMax, points[i].value); }
+    dataMin = Math.min(dataMin, 80); dataMax = Math.max(dataMax, 130);
+    var padding = Math.max(10, (dataMax - dataMin) * .10);
+    var min = Math.floor((dataMin - padding) / 10) * 10;
+    var max = Math.ceil((dataMax + padding) / 10) * 10;
+    if (max - min < 80) { var center = (max + min) / 2; min = Math.floor((center - 40) / 10) * 10; max = min + 80; }
+    function x(t) { return Math.max(0, Math.min(width, ((t - start) / (end - start)) * width)); }
+    function y(v) { return Math.max(8, Math.min(height - 8, height - ((v - min) / (max - min)) * height)); }
+    var path = '';
+    for (i = 0; i < points.length; i++) path += (i ? ' L ' : 'M ') + x(points[i].time).toFixed(1) + ' ' + y(points[i].value).toFixed(1);
+    chartArea.setAttribute('d', path + ' L ' + width + ' ' + height + ' L 0 ' + height + ' Z');
+    var upperY = y(130), lowerY = y(80);
+    if (targetBand) { targetBand.setAttribute('y', upperY.toFixed(1)); targetBand.setAttribute('height', Math.max(0, lowerY - upperY).toFixed(1)); }
+    var lineIds = ['glucoseLineHigh', 'glucoseLineGood', 'glucoseLineLow'];
+    for (i = 0; i < lineIds.length; i++) document.getElementById(lineIds[i]).setAttribute('d', path);
+    var last = points[points.length - 1]; currentPoint.setAttribute('cx', x(last.time)); currentPoint.setAttribute('cy', y(last.value)); currentPoint.setAttribute('r', '7');
+    var dots = '';
+    for (i = 0; i < points.length; i++) {
+      var tone = points[i].value < 80 ? 'low' : (points[i].value > 130 ? 'high' : 'good');
+      dots += '<circle class="reading-dot ' + tone + '" data-value="' + points[i].value + '" data-time="' + points[i].time + '" cx="' + x(points[i].time).toFixed(1) + '" cy="' + y(points[i].value).toFixed(1) + '" r="5" />';
+    }
+    glucoseDots.innerHTML = dots;
+    var chartSvg = document.querySelector('.chart');
+    if (chartSvg && topRangeLabel && bottomRangeLabel) {
+      var chartTop = chartSvg.offsetTop, chartHeight = chartSvg.offsetHeight;
+      topRangeLabel.style.top = Math.round(chartTop + (upperY / height) * chartHeight - 6) + 'px';
+      bottomRangeLabel.style.top = Math.round(chartTop + (lowerY / height) * chartHeight - 6) + 'px';
+    }
+    var firstHour = Math.ceil(start / 3600000) * 3600000, lastHour = Math.floor(end / 3600000) * 3600000, labels = '';
+    for (var t = firstHour; t <= lastHour; t += 3600000) { var d = new Date(t + 3 * 3600000), left = ((t - start) / (end - start)) * 100; labels += '<span style="left:' + left.toFixed(3) + '%">' + pad(d.getUTCHours()) + '</span>'; }
+    chartTimes.innerHTML = labels;
+  }
+  function trendGlyph(value) { var s = String(value || '').toLowerCase(); if (s === '↗' || s === '↘' || s === '→') return s; if (s.indexOf('doubleup') >= 0 || s.indexOf('singleup') >= 0 || s.indexOf('up') >= 0) return '↗'; if (s.indexOf('doubledown') >= 0 || s.indexOf('singledown') >= 0 || s.indexOf('down') >= 0) return '↘'; if (s.indexOf('fortyfiveup') >= 0) return '↗'; if (s.indexOf('fortyfivedown') >= 0) return '↘'; return '→'; }
+  function trendImage(value) { var s = String(value || '').toLowerCase(); if (s === '↘' || s.indexOf('fortyfivedown') >= 0 || s.indexOf('down-right') >= 0 || s.indexOf('downright') >= 0) return ['assets/trend/trend-down-right.jpg', 'Тенденция вниз вправо']; if (s === '↗' || s.indexOf('fortyfiveup') >= 0 || s.indexOf('up-right') >= 0 || s.indexOf('upright') >= 0) return ['assets/trend/trend-up-right.jpg', 'Тенденция вверх вправо']; if (s === '↑' || s.indexOf('singleup') >= 0 || s.indexOf('doubleup') >= 0 || s === 'up') return ['assets/trend/trend-up.jpg', 'Тенденция вверх']; if (s === '↓' || s.indexOf('singledown') >= 0 || s.indexOf('doubledown') >= 0 || s === 'down') return ['assets/trend/trend-down.jpg', 'Тенденция вниз']; return ['assets/trend/trend-right.jpg', 'Стабильная тенденция']; }
+  function trendAngle(value) { var s = String(value || '').toLowerCase(); if (s === '↘' || s.indexOf('fortyfivedown') >= 0 || s.indexOf('down-right') >= 0 || s.indexOf('downright') >= 0) return [135, 'Тенденция вниз вправо']; if (s === '↗' || s.indexOf('fortyfiveup') >= 0 || s.indexOf('up-right') >= 0 || s.indexOf('upright') >= 0) return [45, 'Тенденция вверх вправо']; if (s === '↑' || s.indexOf('singleup') >= 0 || s.indexOf('doubleup') >= 0 || s === 'up') return [0, 'Тенденция вверх']; if (s === '↓' || s.indexOf('singledown') >= 0 || s.indexOf('doubledown') >= 0 || s === 'down') return [180, 'Тенденция вниз']; return [90, 'Стабильная тенденция']; }
+  function loadGlucose() { requestJson('/api/glucose', function (err, data) { if (err || !data || !data.current) { updatedLabel.textContent = 'нет связи'; return; } var direction = trendGlyph(data.current.direction), arrow = trendAngle(data.current.direction); glucoseValue.textContent = String(data.current.value); glucoseUnit.textContent = data.current.unit === 'mmol/L' ? 'ммоль/л' : 'мг/дл'; glucoseTrend.textContent = direction; glucoseTrend.setAttribute('aria-label', direction === '→' ? 'стабильно' : 'изменение'); if (glucoseValue2) { glucoseValue2.textContent = String(data.current.value); if (glucoseText2) glucoseText2.textContent = String(data.current.value); glucoseTrend2.setAttribute('aria-label', arrow[1]); document.getElementById('trendArrow2').setAttribute('transform', 'rotate(' + arrow[0] + ',100,100)'); } latestData = data; renderChart(data); var d = moscowDate(); updatedLabel.textContent = pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()); }); }
+  function loadWeather() { requestJson('/api/weather', function (err, data) { if (err || !data) return; var temp = (data.temperature > 0 ? '+' : '') + data.temperature + '°', feels = (data.feelsLike > 0 ? '+' : '') + data.feelsLike + '°'; temperature.textContent = temp; condition.textContent = data.condition; feelsLike.textContent = feels; wind.textContent = data.wind + ' м/с'; humidity.textContent = data.humidity + '%'; if (temperature2) { temperature2.textContent = temp; condition2.textContent = data.condition; feelsLike2.textContent = feels; wind2.textContent = data.wind + ' м/с'; humidity2.textContent = data.humidity + '%'; } }); }
+  function switchDashboard(index) { currentDashboard = index ? 1 : 0; var first = document.querySelector('body > .dashboard:not(.dashboard-second)'), second = document.querySelector('.dashboard-second'), dots = document.querySelectorAll('.dashboard-dot'); if (first) { first.style.display = currentDashboard ? 'none' : (gridSupported ? 'flex' : 'block'); first.setAttribute('aria-hidden', currentDashboard ? 'true' : 'false'); } if (second) { second.style.display = currentDashboard ? (gridSupported ? 'grid' : 'block') : 'none'; second.setAttribute('aria-hidden', currentDashboard ? 'false' : 'true'); } for (var i = 0; i < dots.length; i++) dots[i].className = 'dashboard-dot' + (i === currentDashboard ? ' active' : ''); try { window.localStorage.setItem('dashboardIndex', String(currentDashboard)); } catch (e) {} }
+  function setupDashboardSwitching() { var dots = document.querySelectorAll('.dashboard-dot'), i; for (i = 0; i < dots.length; i++) (function (dot) { dot.addEventListener('click', function () { switchDashboard(Number(dot.getAttribute('data-dashboard'))); }); })(dots[i]); document.addEventListener('keydown', function (e) { if (e.keyCode === 37 || e.keyCode === 39) switchDashboard(e.keyCode === 39 ? 1 : 0); }); var startX = null; document.addEventListener('touchstart', function (e) { if (e.touches && e.touches.length) startX = e.touches[0].clientX; }, false); document.addEventListener('touchend', function (e) { if (startX === null || !e.changedTouches || !e.changedTouches.length) return; var dx = e.changedTouches[0].clientX - startX; startX = null; if (Math.abs(dx) > 45) switchDashboard(dx < 0 ? 1 : 0); }, false); var saved = null; try { saved = window.localStorage.getItem('dashboardIndex'); } catch (e) {} /* Do not restore dashboard 2 on the old Safari fallback path: it is the safest recovery from a stale saved layout. */ switchDashboard(oldIosSafari ? 0 : (saved === '1' ? 1 : 0)); }
+  fitViewport();
+  window.addEventListener('resize', fitViewport);
+  window.addEventListener('orientationchange', fitViewport);
+  updateClock(); setupDashboardSwitching(); setInterval(updateClock, 1000); loadGlucose(); setInterval(loadGlucose, 60000); loadWeather(); setInterval(loadWeather, 600000); checkForUpdate(); setInterval(checkForUpdate, 60000);
+  var buttons = document.querySelectorAll('.period');
+  for (var b = 0; b < buttons.length; b++) (function (button) { button.addEventListener('click', function () { for (var j = 0; j < buttons.length; j++) buttons[j].classList.remove('active'); button.classList.add('active'); selectedHours = Number(button.getAttribute('data-hours')); if (latestData) renderChart(latestData); }); })(buttons[b]);
+}());

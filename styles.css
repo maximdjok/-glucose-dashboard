@@ -15,7 +15,9 @@
 * { box-sizing: border-box; }
 body {
   margin: 0;
+  min-height: 100vh;
   min-height: 100svh;
+  overflow-x: hidden;
   color: var(--text);
   background:
     radial-gradient(circle at 8% 0%, #1b2b35 0, transparent 30rem),
@@ -29,78 +31,603 @@ h1 { margin: 0; font-size: clamp(1.7rem, 4vw, 2.7rem); letter-spacing: -.04em; }
 .live i, .status span { display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 16px var(--accent); }
 .card { border: 1px solid rgba(255,255,255,.07); border-radius: 26px; background: linear-gradient(145deg, rgba(28,39,53,.98), rgba(17,24,34,.98)); box-shadow: 0 20px 60px rgba(0,0,0,.2); }
 
-.glucose { min-height: 330px; margin-top: 18px; padding: clamp(24px, 4vw, 38px); display: grid; grid-template-columns: 1.65fr minmax(210px, .75fr); gap: 38px; overflow: hidden; }
+.glucose { min-height: 330px; margin-top: 18px; padding: 28px; padding: clamp(24px, 4vw, 38px); display: flex; overflow: hidden; }
+.glucose .chart-wrap { flex: 1 1 auto; min-width: 0; margin-right: 48px; }
+.glucose .glucose-copy { flex: 0 0 28%; }
 .drop { color: var(--accent); font-size: .8rem; }
 .reading-row { display: flex; align-items: center; gap: 16px; margin-top: 20px; }
-.reading-row strong { font-size: clamp(5.2rem, 11vw, 8.6rem); font-weight: 720; line-height: .8; letter-spacing: -.09em; }
-.trend { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--accent); color: #14200c; font-size: 2rem; font-weight: 900; }
+.glucose-copy { align-self:center; padding: 8px 0 8px 4px; }
+.reading-row strong { font-size: 7.2rem; font-size: clamp(6.2rem, 12vw, 9.2rem); font-weight: 720; line-height: .8; letter-spacing: -.09em; }
+.trend { display: grid; place-items: center; width: 70px; height: 70px; border-radius: 50%; background: var(--accent); color: #14200c; font-size: 2.45rem; font-weight: 900; line-height: 1; padding-bottom: 4px; }
 .unit { margin-top: 17px; color: var(--muted); font-size: 1.05rem; }
 .status { display: inline-flex; align-items: center; margin-top: 42px; padding: 10px 14px; border-radius: 99px; background: rgba(185,255,102,.08); color: #d7fdb1; font-size: .88rem; }
 .chart-wrap { align-self: end; position: relative; min-width: 0; }
-.chart-title { display:flex; justify-content:space-between; align-items:center; margin-bottom: 10px; color: var(--muted); font-size:.8rem; }
+.chart-title { display:flex; justify-content:space-between; align-items:center; margin-bottom: 14px; color: var(--muted); font-size:.8rem; }
+.refresh-label { display:inline-flex; align-items:center; gap:5px; }
+.refresh-icon { color:var(--accent); font-size:1.15rem; line-height:1; }
+.periods { display:flex; gap:4px; }
+.period { border:0; border-radius:8px; padding:5px 9px; color:#84909e; background:rgba(255,255,255,.05); font:inherit; font-size:.72rem; cursor:pointer; }
+.period.active { color:#172018; background:var(--accent); font-weight:750; }
 .chart { display: block; width: 100%; overflow: visible; }
 .chart .target { fill: rgba(255,255,255,.035); stroke: rgba(255,255,255,.08); stroke-dasharray: 4 8; }
 .chart .area { fill: url(#area); }
-.chart .line { fill: none; stroke-width: 5; stroke-linecap: round; }
+.chart .line { display:none; fill: none; stroke-width: 5; stroke-linecap: round; }
 .chart .line.good { stroke: var(--accent); }
 .chart .line.low { stroke: var(--low); }
 .chart .line.high { stroke: var(--high); }
 .chart .current-point { fill: var(--accent); stroke: #1a2531; stroke-width: 5; }
-.times { display: flex; justify-content: space-between; color: var(--muted); font-size: .75rem; }
+.chart .reading-dot { stroke: #121b25; stroke-width: 2; }
+.chart .reading-dot.good { fill: #78a982; }
+.chart .reading-dot.low { fill: #d95757; }
+.chart .reading-dot.high { fill: #d6ad4d; }
+.chart .area { fill: url(#area); }
+.times { position: relative; display: block; height: 18px; color: var(--muted); font-size: .75rem; }
+.times span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
 .range-label { position: absolute; right: 100%; margin-right: 10px; color: #6f7d8d; font-size: .7rem; }
 .range-label.top { top: 31%; color: var(--high); } .range-label.bottom { top: 72%; color: var(--low); }
 
-.details { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 18px; }
-.clock-card, .weather-card { min-height: 285px; padding: 28px; }
-.clock-content { height: 100%; display: flex; align-items: center; justify-content: space-around; gap: 22px; }
-.clock { position: relative; width: 170px; aspect-ratio: 1; flex: 0 0 auto; border: 1px solid rgba(255,255,255,.13); border-radius: 50%; background: radial-gradient(circle, #202c3b, #121a25); box-shadow: inset 0 0 25px rgba(0,0,0,.28); }
-.n { position: absolute; left: 50%; top: 50%; width: 25px; height: 25px; margin: -12.5px; display:grid; place-items:center; color: #dfe6ee; font-size: .72rem; font-style: normal; transform: rotate(calc(var(--i) * 30deg)) translateY(-69px) rotate(calc(var(--i) * -30deg)); }
+.details { display: flex; margin-top: 18px; align-items: stretch; }
+.details > .card { flex: 1 1 0; min-width: 0; }
+.details > .weather-card { flex: 0 1 36%; }
+.details > .clock-card { flex: 1 1 64%; }
+.details > .card + .card { margin-left: 18px; }
+.clock-card, .weather-card { min-height: 280px; padding: 28px; }
+.clock-content { height: 100%; display: flex; align-items: center; justify-content: flex-start; gap: 34px; }
+.clock { position: relative; width: 240px; height: 240px; flex: 0 0 auto; border: 1px solid rgba(255,255,255,.13); border-radius: 50%; background: radial-gradient(circle, #202c3b, #121a25); box-shadow: inset 0 0 25px rgba(0,0,0,.28); }
+.n { position: absolute; left: 50%; top: 50%; width: 42px; height: 42px; margin: -21px; display:grid; place-items:center; color: #f0f3f5; font-size: 1.65rem; font-weight:600; font-style: normal; transform: rotate(calc(var(--i) * 30deg)) translateY(-130px) rotate(calc(var(--i) * -30deg)); }
 .hand { position: absolute; left: 50%; bottom: 50%; width: 3px; border-radius: 8px; background: #e9eff4; transform-origin: 50% 100%; }
-.hour { height: 43px; }.minute { height: 59px; width: 2px; }.second { height: 62px; width: 1px; background: var(--accent); }
-.pin { position: absolute; left: 50%; top: 50%; width: 9px; height: 9px; transform: translate(-50%,-50%); border: 2px solid #182230; border-radius: 50%; background: var(--accent); }
-.date-copy { display: flex; flex-direction: column; }
-.date-copy { gap: 18px; }
-.date-copy strong { font-size: clamp(1.7rem, 3.4vw, 2.6rem); letter-spacing: -.05em; text-transform: lowercase; white-space:nowrap; }
+.hour { height: 76px; width: 13px; background:#f4f4f5; }.minute { height: 106px; width: 13px; background:#f4f4f5; }.second { height: 120px; width: 3px; background: #e5a044; }
+.pin { position: absolute; left: 50%; top: 50%; width: 13px; height: 13px; transform: translate(-50%,-50%); border: 3px solid #182230; border-radius: 50%; background: var(--accent); }
+.date-copy { display: flex; flex: 1 1 auto; min-width: 0; flex-direction: column; gap: 22px; }
+.date-copy strong { font-size: clamp(2rem, 4vw, 3.15rem); letter-spacing: -.05em; text-transform: lowercase; white-space:nowrap; }
 .week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
-.week span { min-width: 30px; padding: 8px 5px; border: 1px solid transparent; border-radius: 9px; color: #7d8996; font-size: .72rem; font-weight: 750; text-align:center; }
+.week span { min-width: 34px; padding: 9px 5px; border: 1px solid transparent; border-radius: 9px; color: #7d8996; font-size: 1rem; font-weight: 800; text-align:center; }
 .week span.weekend { color:#7e3438; }
 .week span.current { border-color: var(--accent); color: var(--accent); background:rgba(185,255,102,.06); }
 .week span.weekend.current { border-color:#dc575d; color:#ff7077; background:rgba(220,87,93,.08); }
 
 .weather-head { display: flex; justify-content: space-between; }
-.temperature { margin-top: 22px; font-size: 4.7rem; font-weight: 700; line-height: .9; letter-spacing: -.07em; }
+.temperature { margin-top: 22px; font-size: 5.3rem; font-weight: 700; line-height: .9; letter-spacing: -.07em; }
 .condition { margin-top: 9px; color: var(--muted); }
 .weather-icon { position: relative; width: 105px; height: 80px; }
 .weather-icon::before { content: ""; position: absolute; right: 8px; top: 0; width: 54px; height: 54px; border-radius: 50%; background: #f8c861; box-shadow: 0 0 28px rgba(248,200,97,.18); }
 .weather-icon span { position: absolute; left: 5px; bottom: 8px; width: 86px; height: 38px; border-radius: 28px; background: #cbd6df; box-shadow: inset 0 -7px 12px rgba(72,92,111,.18); }
 .weather-icon span::before { content:""; position:absolute; left:15px; top:-23px; width:48px; height:48px; border-radius:50%; background:#cbd6df; }
-.weather-meta { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 26px; padding-top: 19px; border-top: 1px solid rgba(255,255,255,.08); }
+.weather-meta { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 26px; padding-top: 19px; border-top: 1px solid rgba(255,255,255,.08); }
 .weather-meta div { display: flex; flex-direction: column; gap: 4px; }
-.weather-meta small { color: #78889a; font-size: .62rem; letter-spacing: .08em; }
-.weather-meta strong { font-size: .92rem; }
+.weather-meta small { color: #a7b2bf; font-size: .9rem; letter-spacing: .025em; white-space: nowrap; }
+.weather-meta strong { font-size: 1.45rem; white-space: nowrap; }
 .demo-note { margin: 18px 4px 0; color: #667586; font-size: .76rem; text-align: center; }
 
 @media (max-width: 700px) {
   .dashboard { padding: 20px 14px 26px; }
-  .glucose { min-height: 0; padding: 24px 20px; grid-template-columns: 1fr; gap: 10px; }
+  .glucose { min-height: 0; padding: 24px 20px; flex-direction: column; }
+  .glucose .chart-wrap { margin-right: 0; }
+  .glucose .glucose-copy { flex: 0 0 auto; }
   .reading-row { margin-top: 18px; }
-  .reading-row strong { font-size: 6rem; }
+  .reading-row strong { font-size: 7rem; }
+  .trend { width: 68px; height: 68px; }
+  .glucose-copy { padding: 12px 0 0; }
   .status { margin-top: 24px; }
   .chart-wrap { margin-top: 12px; padding-left: 8px; }
-  .details { grid-template-columns: 1fr; }
+  .chart-title { align-items:flex-start; gap:8px; }
+  .periods { flex-wrap:wrap; }
+  .details { display: block; }
+  .details > .card + .card { margin-left: 0; margin-top: 18px; }
   .weather-card { order: 0; }
   .clock-card { order: 1; }
-  .clock-content { flex-direction:column; }
-  .clock-card { min-height: 390px; }
-  .date-copy { width:100%; align-items:center; }
-  .clock-card, .weather-card { min-height: 230px; padding: 24px 20px; }
+  .clock-content { flex-direction:row; justify-content:space-between; gap: 12px; }
+  .clock-card { min-height: 244px; padding: 16px 14px; }
+  .clock { width: 182px; height: 182px; }
+  .n { width: 32px; height: 32px; margin: -16px; font-size: 1.28rem; transform: rotate(calc(var(--i) * 30deg)) translateY(-99px) rotate(calc(var(--i) * -30deg)); }
+  .hour { height: 58px; width: 10px; }.minute { height: 82px; width: 10px; }.second { height: 94px; width: 2px; }
+  .date-copy { width: auto; align-items:flex-start; gap: 14px; }
+  .date-copy strong { font-size: 1.72rem; white-space: nowrap; }
+  .week { width: 100%; gap: 2px; }
+  .week span { min-width: 0; font-size: .82rem; padding: 7px 1px; }
+  .weather-card { min-height: 198px; padding: 16px 18px; }
+  .temperature { margin-top: 11px; font-size: 3.8rem; }
+  .condition { margin-top: 5px; }
+  .weather-icon { width: 82px; height: 64px; transform: scale(.76); transform-origin: top right; }
+  .weather-meta { margin-top: 14px; padding-top: 12px; gap: 6px; }
+  .weather-meta small { font-size: .74rem; letter-spacing: 0; }
+  .weather-meta strong { font-size: 1.15rem; }
+}
+
+@media (min-width: 701px) and (max-width: 900px) {
+  .details { display: flex; }
+  .details > .weather-card { flex-basis: 44%; }
+  .details > .clock-card { flex-basis: 56%; }
+  .clock-card, .weather-card { min-height: 250px; padding: 20px; }
+  .clock-content { gap: 16px; }
+  .clock { width: 190px; height: 190px; }
+  .n { transform: rotate(calc(var(--i) * 30deg)) translateY(-103px) rotate(calc(var(--i) * -30deg)); }
+  .date-copy strong { font-size: 1.72rem; white-space: nowrap; }
+  .week span { min-width: 0; padding-left: 2px; padding-right: 2px; font-size: .82rem; }
+  .weather-meta { gap: 5px; }
+  .weather-meta small { font-size: .74rem; letter-spacing: 0; }
+  .weather-meta strong { font-size: 1.1rem; }
+}
+
+@media (max-width: 360px) {
+  .clock { width: 164px; height: 164px; }
+  .n { width: 28px; height: 28px; margin: -14px; font-size: 1.08rem; transform: rotate(calc(var(--i) * 30deg)) translateY(-89px) rotate(calc(var(--i) * -30deg)); }
+  .hour { height: 50px; width: 9px; }.minute { height: 70px; width: 9px; }.second { height: 80px; width: 2px; }
+  .date-copy strong { font-size: 1.45rem; }
+  .week span { font-size: .72rem; }
 }
 
 @media (max-height: 520px) and (orientation: landscape) {
   .dashboard { padding: 14px 18px; }
-  .glucose { min-height: 220px; padding: 22px; grid-template-columns: 1.45fr .75fr; }
+  .glucose { min-height: 220px; padding: 22px; }
   .reading-row strong { font-size: 5rem; }
   .status { margin-top: 18px; }
   .details { grid-template-columns: 1fr 1fr; }
   .clock-card, .weather-card { min-height: 215px; }
 }
+
+/* Fit-to-viewport dashboard: keep every widget inside the visible device area. */
+@media (max-width: 700px), (max-height: 600px) {
+  html, body { height: 100%; min-height: 100%; overflow: hidden; }
+  body { min-height: 0; }
+  .dashboard {
+    width: 100%; height: 100vh; height: 100dvh; min-height: 0;
+    margin: 0; padding: 8px 10px;
+    display: grid; grid-template-rows: 42fr 58fr; gap: 8px; overflow: hidden;
+  }
+  .details {
+    grid-row: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px; min-height: 0; margin-top: 0;
+  }
+  .details > .card,
+  .details > .card + .card {
+    min-width: 0; min-height: 0; height: auto; margin: 0; padding: 12px; overflow: hidden;
+  }
+  .weather-head { position: relative; display: block; min-height: 0; }
+  .card-label { margin-bottom: 2px; font-size: .56rem; letter-spacing: .08em; white-space: nowrap; }
+  .temperature { margin-top: 5px; font-size: 2.7rem; line-height: .84; }
+  .condition { margin-top: 4px; font-size: .7rem; white-space: nowrap; }
+  .weather-icon { position: absolute; top: -3px; right: -3px; width: 74px; height: 56px; transform: scale(.58); transform-origin: top right; }
+  .weather-meta { grid-template-columns: 1fr; gap: 1px; margin-top: 8px; padding-top: 7px; }
+  .weather-meta div { flex-direction: row; align-items: baseline; justify-content: space-between; gap: 4px; }
+  .weather-meta small { font-size: .56rem; letter-spacing: 0; white-space: nowrap; }
+  .weather-meta strong { font-size: .86rem; white-space: nowrap; }
+  .clock-content { height: 100%; flex-direction: column; justify-content: center; gap: 3px; }
+  .clock { width: 144px; height: 144px; }
+  .n { width: 25px; height: 25px; margin: -12px; font-size: .98rem; transform: rotate(calc(var(--i) * 30deg)) translateY(-78px) rotate(calc(var(--i) * -30deg)); }
+  .hour { height: 44px; width: 8px; }.minute { height: 64px; width: 8px; }.second { height: 72px; width: 2px; }
+  .pin { width: 9px; height: 9px; border-width: 2px; }
+  .date-copy { width: 100%; align-items: center; gap: 2px; }
+  .date-copy strong { font-size: 1.05rem; white-space: nowrap; }
+  .week { width: 100%; gap: 1px; }
+  .week span { min-width: 0; padding: 3px 0; border-radius: 5px; font-size: .56rem; }
+  .glucose {
+    grid-row: 2; min-height: 0; height: auto; margin-top: 0; padding: 12px;
+    display: flex; flex-direction: row; overflow: hidden;
+  }
+  .glucose .chart-wrap { height: 100%; min-height: 0; margin-right: 10px; align-self: stretch; }
+  .chart-title { margin-bottom: 3px; font-size: .62rem; }
+  .periods { gap: 2px; }
+  .period { padding: 3px 6px; border-radius: 6px; font-size: .58rem; }
+  .refresh-icon { font-size: .9rem; }
+  .chart { height: calc(100% - 34px); min-height: 0; }
+  .times { height: 12px; font-size: .58rem; }
+  .range-label { margin-right: 4px; font-size: .55rem; }
+  .glucose .glucose-copy { flex: 0 0 27%; min-width: 0; align-self: center; padding: 0; }
+  .reading-row { gap: 6px; margin-top: 0; }
+  .reading-row strong { font-size: 3.2rem; line-height: .82; }
+  .trend { width: 44px; height: 44px; font-size: 1.55rem; }
+  .unit { margin-top: 7px; font-size: .78rem; }
+}
+
+@media (min-width: 701px) and (max-height: 600px) {
+  .dashboard { grid-template-rows: 46fr 54fr; }
+  .details > .card, .details > .card + .card { padding: 14px; }
+  .weather-head { display: flex; }
+  .weather-icon { position: relative; top: auto; right: auto; width: 88px; height: 68px; transform: scale(.72); }
+  .temperature { font-size: 3.5rem; }
+  .weather-meta { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; margin-top: 10px; padding-top: 8px; }
+  .weather-meta div { display: flex; flex-direction: column; align-items: flex-start; }
+  .weather-meta small { font-size: .62rem; }
+  .weather-meta strong { font-size: 1rem; }
+  .clock-content { flex-direction: row; gap: 14px; }
+  .clock { width: 142px; height: 142px; }
+  .n { font-size: .94rem; transform: rotate(calc(var(--i) * 30deg)) translateY(-77px) rotate(calc(var(--i) * -30deg)); }
+  .hour { height: 43px; width: 8px; }.minute { height: 62px; width: 8px; }.second { height: 71px; }
+  .date-copy { width: auto; align-items: flex-start; }
+  .date-copy strong { font-size: 1.2rem; }
+  .week span { font-size: .7rem; }
+}
+
+/* Old Safari fallback for the viewport layout. */
+@media (max-width: 700px), (max-height: 600px) {
+  .dashboard { display: flex; flex-direction: column; }
+  .details { display: flex; flex: 0 0 42%; }
+  .details > .card + .card { margin-left: 8px; }
+  .glucose { flex: 1 1 58%; }
+  @supports (display: grid) {
+    .dashboard { display: grid; grid-template-rows: 42fr 58fr; }
+    .details { display: grid; flex: none; }
+    .details > .card + .card { margin-left: 0; }
+    .glucose { flex: none; }
+  }
+}
+
+/* Composition canvas: scale the complete scene uniformly instead of squeezing its parts. */
+html, body { width: 100%; height: 100%; min-height: 0; overflow: hidden; }
+body { position: relative; }
+.dashboard {
+  position: absolute; left: 0; top: 0; width: 430px; height: 760px;
+  margin: 0; padding: 16px; display: flex; flex-direction: column; gap: 12px;
+  overflow: hidden; transform-origin: 0 0;
+}
+.dashboard > .details { flex: 0 0 480px; display: flex; flex-direction: column; gap: 12px; min-height: 0; margin: 0; }
+.dashboard .details > .card,
+.dashboard .details > .card + .card {
+  flex: 1 1 0; min-width: 0; min-height: 0; height: auto; margin: 0; padding: 20px; overflow: hidden;
+}
+.dashboard .weather-head { display: flex; position: relative; min-height: 0; }
+.dashboard .card-label { font-size: .72rem; }
+.dashboard .temperature { margin-top: 16px; font-size: 4.1rem; }
+.dashboard .condition { margin-top: 7px; font-size: .95rem; }
+.dashboard .weather-icon { position: relative; top: auto; right: auto; width: 94px; height: 72px; transform: scale(.86); transform-origin: top right; }
+.dashboard .weather-meta { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 18px; padding-top: 13px; }
+.dashboard .weather-meta div { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+.dashboard .weather-meta small { font-size: .74rem; white-space: nowrap; }
+.dashboard .weather-meta strong { font-size: 1.18rem; white-space: nowrap; }
+.dashboard .clock-content { height: 100%; display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 26px; }
+.dashboard .clock { flex: 0 0 190px; width: 190px; height: 190px; aspect-ratio: 1 / 1; }
+.dashboard .n { font-size: 1.3rem; transform: rotate(calc(var(--i) * 30deg)) translateY(-103px) rotate(calc(var(--i) * -30deg)); }
+.dashboard .hour { height: 60px; width: 10px; }.dashboard .minute { height: 86px; width: 10px; }.dashboard .second { height: 96px; width: 2px; }
+.dashboard .date-copy { flex: 1 1 auto; min-width: 0; gap: 16px; }
+.dashboard .date-copy strong { font-size: 2.1rem; white-space: nowrap; }
+.dashboard .week { width: 100%; gap: 2px; }
+.dashboard .week span { min-width: 0; padding: 7px 3px; font-size: .82rem; }
+.dashboard > .glucose {
+  flex: 1 1 auto; min-height: 0; height: auto; margin: 0; padding: 20px;
+  display: flex; flex-direction: row; overflow: hidden;
+}
+.dashboard .glucose .chart-wrap { flex: 1 1 auto; min-width: 0; height: auto; margin-right: 22px; align-self: stretch; }
+.dashboard .chart { width: 100%; height: auto; max-height: 100%; aspect-ratio: 560 / 220; }
+.dashboard .glucose .glucose-copy { flex: 0 0 28%; min-width: 0; align-self: center; padding: 0; }
+.dashboard .reading-row { gap: 12px; margin-top: 0; }
+.dashboard .reading-row strong { font-size: clamp(4.2rem, 9vw, 7rem); }
+.dashboard .trend { flex: 0 0 62px; width: 62px; height: 62px; aspect-ratio: 1 / 1; }
+.dashboard .unit { margin-top: 12px; font-size: .95rem; }
+
+.dashboard[data-orientation="landscape"] {
+  width: 800px; height: 360px; padding: 12px; gap: 10px;
+}
+.dashboard[data-orientation="landscape"] > .details {
+  flex: 0 0 160px; flex-direction: row; gap: 10px;
+}
+.dashboard[data-orientation="landscape"] .details > .weather-card { flex: 0 0 39%; }
+.dashboard[data-orientation="landscape"] .details > .clock-card { flex: 1 1 auto; }
+.dashboard[data-orientation="landscape"] .details > .card { padding: 14px; }
+.dashboard[data-orientation="landscape"] .card-label { font-size: .66rem; }
+.dashboard[data-orientation="landscape"] .temperature { margin-top: 8px; font-size: 3.1rem; }
+.dashboard[data-orientation="landscape"] .condition { margin-top: 4px; font-size: .76rem; }
+.dashboard[data-orientation="landscape"] .weather-icon { width: 76px; height: 58px; transform: scale(.68); }
+.dashboard[data-orientation="landscape"] .weather-meta { gap: 6px; margin-top: 9px; padding-top: 8px; }
+.dashboard[data-orientation="landscape"] .weather-meta small { font-size: .6rem; }
+.dashboard[data-orientation="landscape"] .weather-meta strong { font-size: .94rem; }
+.dashboard[data-orientation="landscape"] .clock-content { gap: 18px; }
+.dashboard[data-orientation="landscape"] .clock { flex-basis: 126px; width: 126px; height: 126px; }
+.dashboard[data-orientation="landscape"] .n { font-size: .94rem; transform: rotate(calc(var(--i) * 30deg)) translateY(-68px) rotate(calc(var(--i) * -30deg)); }
+.dashboard[data-orientation="landscape"] .hour { height: 40px; width: 8px; }.dashboard[data-orientation="landscape"] .minute { height: 58px; width: 8px; }.dashboard[data-orientation="landscape"] .second { height: 68px; }
+.dashboard[data-orientation="landscape"] .date-copy { gap: 8px; }
+.dashboard[data-orientation="landscape"] .date-copy strong { font-size: 1.55rem; }
+.dashboard[data-orientation="landscape"] .week span { padding: 4px 2px; font-size: .68rem; }
+.dashboard[data-orientation="landscape"] > .glucose { padding: 14px; }
+.dashboard[data-orientation="landscape"] .glucose .chart-wrap { margin-right: 18px; }
+.dashboard[data-orientation="landscape"] .chart-wrap { justify-content: center; }
+.dashboard[data-orientation="landscape"] .chart { width: auto; height: 110px; max-width: 100%; }
+.dashboard[data-orientation="landscape"] .reading-row strong { font-size: 4.8rem; }
+.dashboard[data-orientation="landscape"] .trend { flex-basis: 50px; width: 50px; height: 50px; }
+
+@media (max-width: 360px) {
+  .dashboard { width: 390px; }
+  .dashboard .clock { flex-basis: 172px; width: 172px; height: 172px; }
+  .dashboard .n { font-size: 1.16rem; transform: rotate(calc(var(--i) * 30deg)) translateY(-93px) rotate(calc(var(--i) * -30deg)); }
+  .dashboard .date-copy strong { font-size: 1.8rem; }
+}
+
+/* Stable glucose composition: the plot and its reading each have a reserved area. */
+.dashboard .glucose .chart-wrap {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+}
+.dashboard .chart-title { flex: 0 0 auto; }
+.dashboard .chart {
+  display: block;
+  flex: 0 0 auto;
+  width: 100%;
+  height: 92px;
+  max-height: none;
+  aspect-ratio: auto;
+}
+.dashboard .times { flex: 0 0 18px; }
+.dashboard .chart .area { display: none; }
+.dashboard .chart .reading-dot { stroke-width: 2.5; }
+.dashboard .chart .current-point { r: 7; stroke-width: 3; }
+.dashboard .glucose .glucose-copy {
+  flex: 0 0 154px;
+  width: 154px;
+  min-width: 154px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-self: stretch;
+  padding: 0;
+}
+.dashboard .reading-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: nowrap;
+  gap: 8px;
+  margin: 0;
+}
+.dashboard .reading-row strong {
+  flex: 0 0 auto;
+  font-size: 4rem;
+  line-height: .86;
+  letter-spacing: -.08em;
+}
+.dashboard .trend {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 56px;
+  width: 56px;
+  min-width: 56px;
+  height: 56px;
+  min-height: 56px;
+  padding: 0 0 3px;
+  border-radius: 50%;
+  font-family: Arial, sans-serif;
+  font-size: 2.15rem;
+  line-height: 1;
+  overflow: visible;
+}
+.dashboard .unit { text-align: center; }
+
+/* Portrait: the plot gets a full-width row, so its points remain legible. */
+.dashboard:not([data-orientation="landscape"]) > .glucose {
+  flex-direction: column;
+  padding: 16px 20px;
+}
+.dashboard:not([data-orientation="landscape"]) .glucose .chart-wrap {
+  width: 100%;
+  height: auto;
+  flex: 1 1 auto;
+  margin: 0;
+}
+.dashboard:not([data-orientation="landscape"]) .chart { height: 92px; }
+.dashboard:not([data-orientation="landscape"]) .glucose .glucose-copy {
+  flex: 0 0 62px;
+  width: 100%;
+  min-width: 0;
+  min-height: 62px;
+  align-self: stretch;
+}
+.dashboard:not([data-orientation="landscape"]) .reading-row strong { font-size: 3.85rem; }
+
+/* Landscape: reserve a wider value column while keeping the plot horizontal. */
+.dashboard[data-orientation="landscape"] .chart { height: 80px; }
+.dashboard[data-orientation="landscape"] .glucose .glucose-copy {
+  flex-basis: 184px;
+  width: 184px;
+  min-width: 184px;
+}
+.dashboard[data-orientation="landscape"] .reading-row strong { font-size: 4.65rem; }
+.dashboard[data-orientation="landscape"] .trend {
+  flex-basis: 52px;
+  width: 52px;
+  min-width: 52px;
+  height: 52px;
+  min-height: 52px;
+  font-size: 2rem;
+}
+
+/* Landscape legacy-Safari guardrails: keep every label inside its card. */
+.dashboard[data-orientation="landscape"] > .details {
+  min-height: 190px;
+}
+.dashboard[data-orientation="landscape"] .weather-card,
+.dashboard[data-orientation="landscape"] .clock-card {
+  min-height: 190px;
+  padding: 16px;
+}
+.dashboard[data-orientation="landscape"] .weather-meta {
+  margin-top: 8px;
+  padding-top: 8px;
+}
+.dashboard[data-orientation="landscape"] .clock {
+  overflow: visible;
+}
+.dashboard[data-orientation="landscape"] .n {
+  transform: rotate(calc(var(--i) * 30deg)) translateY(-55px) rotate(calc(var(--i) * -30deg));
+}
+.dashboard .glucose .chart-wrap {
+  padding-left: 28px;
+}
+.dashboard .range-label {
+  left: 0;
+  right: auto;
+  margin: 0;
+  transform: translateY(-50%);
+  z-index: 2;
+}
+
+/* Final composition pass: use flex primitives for old Safari as well as modern browsers. */
+.dashboard .weather-meta,
+.dashboard .week {
+  display: flex;
+}
+.dashboard .weather-meta > div,
+.dashboard .week > span {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.dashboard .weather-meta > div + div { margin-left: 8px; }
+.dashboard .week > span + span { margin-left: 2px; }
+.dashboard[data-orientation="landscape"] .details > .weather-card { flex-basis: 42%; }
+.dashboard[data-orientation="landscape"] .weather-icon {
+  width: 96px;
+  height: 74px;
+  transform: scale(.84);
+  transform-origin: top right;
+}
+.dashboard[data-orientation="landscape"] .weather-icon::before {
+  right: -2px;
+  top: -8px;
+  width: 54px;
+  height: 54px;
+}
+.dashboard[data-orientation="landscape"] .weather-icon span {
+  left: 2px;
+  bottom: 4px;
+  width: 80px;
+  height: 36px;
+}
+.dashboard[data-orientation="landscape"] .weather-icon span::before {
+  left: 14px;
+  top: -22px;
+  width: 46px;
+  height: 46px;
+}
+.dashboard[data-orientation="landscape"] .clock {
+  flex: 0 0 126px;
+  min-width: 126px;
+  min-height: 126px;
+}
+.dashboard[data-orientation="landscape"] .n {
+  width: 26px;
+  height: 26px;
+  margin: -13px;
+  font-size: .82rem;
+  transform: rotate(calc(var(--i) * 30deg)) translateY(-51px) rotate(calc(var(--i) * -30deg));
+}
+.dashboard[data-orientation="landscape"] .glucose .glucose-copy {
+  flex-basis: 220px;
+  width: 220px;
+  min-width: 220px;
+}
+.dashboard[data-orientation="landscape"] .reading-row {
+  gap: 14px;
+}
+.dashboard[data-orientation="landscape"] .reading-row strong {
+  font-size: 4.25rem;
+  letter-spacing: -.06em;
+}
+
+/* SVG clock: one fixed coordinate system keeps the face and numbers together on old Safari. */
+.dashboard .clock-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.dashboard .clock-face { fill: #152131; }
+.dashboard .clock-ring { fill: none; stroke: rgba(255,255,255,.16); stroke-width: 1.5; }
+.dashboard .clock-numbers {
+  fill: #f0f3f5;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 22px;
+  font-weight: 700;
+}
+.dashboard .svg-hand { stroke-linecap: round; }
+.dashboard .svg-hour { stroke: #f4f4f5; stroke-width: 13; }
+.dashboard .svg-minute { stroke: #f4f4f5; stroke-width: 9; }
+.dashboard .svg-second { stroke: #e5a044; stroke-width: 3; }
+.dashboard .clock-pin-outer { fill: #182230; stroke: #182230; stroke-width: 2; }
+.dashboard .clock-pin { fill: var(--accent); }
+.dashboard[data-orientation="landscape"] .clock-numbers { font-size: 20px; }
+
+/* Second dashboard: a deliberate two-column composition on wide screens. */
+.dashboard-second { display: none; grid-template-columns: minmax(0, 1.12fr) minmax(250px, .88fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+.dashboard-second .card { min-width: 0; min-height: 0; overflow: hidden; }
+.second-clock { grid-row: 1 / span 2; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 18px; }
+.second-clock-face { width: 100%; max-width: 620px; height: 100%; max-height: 620px; flex: 0 1 auto; }
+.second-clock .clock-svg { width: 100%; height: 100%; }
+.second-date { margin-top: 12px; font-size: clamp(1.2rem, 3vw, 2rem); font-weight: 700; color: #f0f3f5; }
+.second-glucose, .second-weather { padding: clamp(18px, 3vw, 34px); display: flex; flex-direction: column; justify-content: center; }
+.second-glucose { position: relative; padding: 0; align-items: center; justify-content: center; background: linear-gradient(145deg, rgba(28,39,53,.98), rgba(17,24,34,.98)); }
+.second-glucose::before { display: none; }
+.second-widget-label { color: #9baac0; letter-spacing: .12em; font-size: clamp(.8rem, 1.4vw, 1rem); font-weight: 700; }
+.second-reading { position: absolute; z-index: 10; left: 50%; top: 50%; width: 100%; transform: translate(-50%, -50%); display: block !important; margin: 0; pointer-events: none; text-align: center; }
+.second-reading strong { display: block; font-size: 72px; font-size: clamp(4rem, 10vw, 8rem); line-height: .95; letter-spacing: -.06em; color: #f3f5f6 !important; text-align: center; text-shadow: 0 2px 8px rgba(0,0,0,.45); transform: scale(1.3); }
+.second-trend { width: clamp(62px, 10vw, 104px); height: clamp(62px, 10vw, 104px); border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: #102019; font-size: clamp(2.2rem, 5vw, 4rem); line-height: 1; }
+.second-trend-dial { position: relative; z-index: 1; width: 100%; height: 100%; min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.second-trend-dial svg { display: block; width: 100%; height: 100%; }
+.trend-dial-glow { fill: none; stroke: rgba(215,225,235,.16); stroke-width: 12; filter: drop-shadow(0 0 12px rgba(220,230,240,.3)); }
+.trend-dial-ring { fill: none; stroke: rgba(8,12,18,.95); stroke-width: 10; }
+.trend-dial-core { fill: #000; stroke: rgba(35,45,56,.95); stroke-width: 3; }
+.trend-dial-arrow { fill: #f4f4f5; stroke: #0a0d12; stroke-width: 5; stroke-linejoin: round; opacity: 1; visibility: visible; }
+.trend-dial-arrow-inner { fill: #fff; stroke: none; }
+.trend-dial-value { fill: #f3f5f6; font-family: Arial, Helvetica, sans-serif; font-size: 58px; font-weight: 700; letter-spacing: -2px; paint-order: stroke; stroke: rgba(0,0,0,.2); stroke-width: 1px; }
+.second-reading { display: none !important; }
+.second-glucose .unit { margin-top: 10px; color: #aab4c3; font-size: clamp(1rem, 2vw, 1.35rem); }
+.second-weather-main { display: flex; flex-direction: column; margin-top: 14px; }
+.second-weather-main strong { color: #f3f5f6; font-size: clamp(3rem, 6vw, 5.2rem); line-height: 1; }
+.second-weather-main span { margin-top: 8px; color: #aab4c3; font-size: clamp(1rem, 2vw, 1.4rem); }
+.second-weather-meta { display: flex; gap: 16px; margin-top: 22px; color: #9baac0; font-size: clamp(.7rem, 1.2vw, .95rem); white-space: nowrap; }
+.second-weather-meta span { display: flex; flex-direction: column; gap: 5px; }
+.second-weather-meta b { color: #f3f5f6; font-size: clamp(1rem, 2vw, 1.4rem); }
+.dashboard-dots { position: fixed; z-index: 20; left: 50%; bottom: max(10px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; gap: 8px; }
+.dashboard-dot { width: 34px; height: 6px; border: 0; border-radius: 6px; padding: 0; background: rgba(255,255,255,.25); cursor: pointer; }
+.dashboard-dot.active { background: var(--accent); }
+.dashboard-second[data-orientation="portrait"] { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1.25fr) minmax(0, .6fr) minmax(0, .75fr); gap: 12px; }
+.dashboard-second[data-orientation="portrait"] .second-clock { grid-row: auto; }
+.dashboard-second[data-orientation="portrait"] .second-clock-face { max-width: 70%; }
+.dashboard-second[data-orientation="portrait"] .second-glucose, .dashboard-second[data-orientation="portrait"] .second-weather { padding: 16px 20px; }
+
+/* Safari 9 / iOS 9.3.6: use a deliberately boring block flow. This is a
+   recovery path, not a second design: it avoids Grid, viewport-unit math and
+   transforms that can leave the scene invisible on that engine. */
+.old-ios-safari,
+.old-ios-safari body {
+  height: auto !important;
+  min-height: 100% !important;
+  overflow: auto !important;
+}
+.old-ios-safari .dashboard {
+  position: relative !important;
+  left: auto !important;
+  top: auto !important;
+  width: 94% !important;
+  height: auto !important;
+  min-height: 0 !important;
+  margin: 0 auto !important;
+  padding: 18px 3% 28px !important;
+  display: block !important;
+  transform: none !important;
+  -webkit-transform: none !important;
+  overflow: visible !important;
+}
+.old-ios-safari .dashboard > .details,
+.old-ios-safari .details {
+  display: block !important;
+  margin: 0 !important;
+}
+.old-ios-safari .details > .card,
+.old-ios-safari .details > .card + .card {
+  display: block !important;
+  width: 100% !important;
+  min-height: 220px !important;
+  margin: 0 0 16px !important;
+}
+.old-ios-safari .dashboard > .glucose {
+  display: block !important;
+  width: 100% !important;
+  height: auto !important;
+  min-height: 360px !important;
+  margin: 0 !important;
+  overflow: hidden !important;
+}
+.old-ios-safari .dashboard-second { display: none !important; }
+.old-ios-safari .dashboard-dots { position: static !important; margin: 0 auto 12px; transform: none !important; -webkit-transform: none !important; }

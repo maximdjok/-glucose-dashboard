@@ -4,8 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#101722">
-  <title>Панель здоровья — макет</title>
-  <link rel="stylesheet" href="styles.css">
+  <title>Монитор глюкозы</title>
+  <meta name="application-name" content="Монитор глюкозы">
+  <meta name="apple-mobile-web-app-title" content="Глюкоза">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="icon" type="image/svg+xml" href="icon.svg?v=monitor1">
+  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=monitor1">
+  <link rel="manifest" href="manifest.webmanifest?v=monitor1">
+  <link rel="stylesheet" href="legacy.css">
+  <link rel="stylesheet" href="styles.css?v=canvas25">
 </head>
 <body>
   <main class="dashboard">
@@ -14,38 +22,45 @@
         <div class="weather-head">
           <div>
             <div class="card-label">Погода · Москва</div>
-            <div class="temperature">−2°</div>
-            <div class="condition">Облачно</div>
+            <div class="temperature" id="temperature">−2°</div>
+            <div class="condition" id="condition">Облачно</div>
           </div>
           <div class="weather-icon" aria-hidden="true"><span></span></div>
         </div>
         <div class="weather-meta">
-          <div><small>ОЩУЩАЕТСЯ</small><strong>−5°</strong></div>
-          <div><small>ВЕТЕР</small><strong>3 м/с</strong></div>
-          <div><small>ВЛАЖНОСТЬ</small><strong>81%</strong></div>
+          <div><small>ОЩУЩАЕТСЯ</small><strong id="feelsLike">−5°</strong></div>
+          <div><small>ВЕТЕР</small><strong id="wind">3 м/с</strong></div>
+          <div><small>ВЛАЖНОСТЬ</small><strong id="humidity">81%</strong></div>
         </div>
       </article>
 
       <article class="card clock-card">
         <div class="clock-content">
           <div class="clock" aria-label="Аналоговые часы">
-            <span class="n" style="--i:0">12</span><span class="n" style="--i:1">1</span>
-            <span class="n" style="--i:2">2</span><span class="n" style="--i:3">3</span>
-            <span class="n" style="--i:4">4</span><span class="n" style="--i:5">5</span>
-            <span class="n" style="--i:6">6</span><span class="n" style="--i:7">7</span>
-            <span class="n" style="--i:8">8</span><span class="n" style="--i:9">9</span>
-            <span class="n" style="--i:10">10</span><span class="n" style="--i:11">11</span>
-            <i class="hand hour" id="hourHand"></i>
-            <i class="hand minute" id="minuteHand"></i>
-            <i class="hand second" id="secondHand"></i>
-            <b class="pin"></b>
+            <svg class="clock-svg" viewBox="0 0 240 240" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Московское время">
+              <circle class="clock-face" cx="120" cy="120" r="113"/>
+              <circle class="clock-ring" cx="120" cy="120" r="103"/>
+              <g class="clock-numbers" text-anchor="middle">
+                <text x="120" y="30">12</text><text x="167" y="47">1</text>
+                <text x="201" y="80">2</text><text x="210" y="126">3</text>
+                <text x="201" y="174">4</text><text x="167" y="207">5</text>
+                <text x="120" y="216">6</text><text x="73" y="207">7</text>
+                <text x="39" y="174">8</text><text x="30" y="126">9</text>
+                <text x="39" y="80">10</text><text x="73" y="47">11</text>
+              </g>
+              <g id="hourHand"><line class="svg-hand svg-hour" x1="120" y1="120" x2="120" y2="75"/></g>
+              <g id="minuteHand"><line class="svg-hand svg-minute" x1="120" y1="120" x2="120" y2="49"/></g>
+              <g id="secondHand"><line class="svg-hand svg-second" x1="120" y1="120" x2="120" y2="37"/></g>
+              <circle class="clock-pin-outer" cx="120" cy="120" r="10"/>
+              <circle class="clock-pin" cx="120" cy="120" r="5"/>
+            </svg>
           </div>
           <div class="date-copy">
             <strong id="date">4 декабря</strong>
             <div class="week" id="week" aria-label="Дни недели">
-              <span data-day="1">Пн</span><span data-day="2">Вт</span><span data-day="3">Ср</span>
-              <span data-day="4">Чт</span><span data-day="5">Пт</span>
-              <span class="weekend" data-day="6">Сб</span><span class="weekend" data-day="0">Вс</span>
+              <span data-day="1">ПН</span><span data-day="2">ВТ</span><span data-day="3">СР</span>
+              <span data-day="4">ЧТ</span><span data-day="5">ПТ</span>
+              <span class="weekend" data-day="6">СБ</span><span class="weekend" data-day="0">ВС</span>
             </div>
           </div>
         </div>
@@ -54,34 +69,71 @@
 
     <section class="glucose card" aria-label="Уровень глюкозы">
       <div class="chart-wrap">
-        <div class="chart-title"><span>Последние 3 часа</span><span class="live"><i></i> обновлено сейчас</span></div>
+        <div class="chart-title"><div class="periods" role="group" aria-label="Период графика"><button class="period active" data-hours="3">3 ч</button><button class="period" data-hours="6">6 ч</button><button class="period" data-hours="12">12 ч</button><button class="period" data-hours="24">24 ч</button></div><span class="live refresh-label"><span class="refresh-icon" aria-hidden="true">↻</span><span id="updatedLabel">—</span></span></div>
         <div class="range-label top">130</div>
         <div class="range-label bottom">80</div>
-        <svg class="chart" viewBox="0 0 560 220" role="img" aria-label="Демонстрационный график за последние три часа">
+        <svg class="chart" viewBox="0 0 560 220" preserveAspectRatio="none" role="img" aria-label="График глюкозы за выбранный период">
           <defs>
             <linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#78a982" stop-opacity=".20"/><stop offset="1" stop-color="#78a982" stop-opacity="0"/></linearGradient>
-            <clipPath id="high-zone"><rect width="560" height="70"/></clipPath>
-            <clipPath id="good-zone"><rect y="70" width="560" height="92"/></clipPath>
-            <clipPath id="low-zone"><rect y="162" width="560" height="58"/></clipPath>
+            <clipPath id="high-zone"><rect width="560" height="85"/></clipPath>
+            <clipPath id="good-zone"><rect y="85" width="560" height="84"/></clipPath>
+            <clipPath id="low-zone"><rect y="169" width="560" height="51"/></clipPath>
           </defs>
-          <path class="target" d="M0 70H560V162H0Z"/>
-          <path class="area" d="M0 137 C42 132 64 148 94 174 S145 186 177 151 S226 82 271 92 S323 53 359 47 S401 83 433 102 S482 135 517 118 S544 93 560 98 L560 220H0Z"/>
-          <path class="line high" clip-path="url(#high-zone)" d="M0 137 C42 132 64 148 94 174 S145 186 177 151 S226 82 271 92 S323 53 359 47 S401 83 433 102 S482 135 517 118 S544 93 560 98"/>
-          <path class="line good" clip-path="url(#good-zone)" d="M0 137 C42 132 64 148 94 174 S145 186 177 151 S226 82 271 92 S323 53 359 47 S401 83 433 102 S482 135 517 118 S544 93 560 98"/>
-          <path class="line low" clip-path="url(#low-zone)" d="M0 137 C42 132 64 148 94 174 S145 186 177 151 S226 82 271 92 S323 53 359 47 S401 83 433 102 S482 135 517 118 S544 93 560 98"/>
-          <circle class="current-point" cx="560" cy="98" r="8"/>
+          <rect class="target" x="0" y="70" width="560" height="92"/>
+          <path id="glucoseArea" class="area"/>
+          <path id="glucoseLineHigh" class="line high" clip-path="url(#high-zone)"/>
+          <path id="glucoseLineGood" class="line good" clip-path="url(#good-zone)"/>
+          <path id="glucoseLineLow" class="line low" clip-path="url(#low-zone)"/>
+          <g id="glucoseDots" aria-label="Отдельные показания глюкозы"></g>
+          <circle id="currentPoint" class="current-point" cx="560" cy="98" r="8"/>
         </svg>
-        <div class="times"><span>3 часа назад</span><span>2 часа</span><span>1 час</span><span>Сейчас</span></div>
+        <div id="chartTimes" class="times"><span>—</span><span>—</span><span>—</span><span>—</span></div>
       </div>
       <div class="glucose-copy">
-        <div class="reading-row"><strong>112</strong><div class="trend" aria-label="стабильно">→</div></div>
-        <div class="unit">мг/дл</div>
-        <div class="status"><span></span> В целевом диапазоне</div>
+        <div class="reading-row"><strong id="glucoseValue">112</strong><div class="trend" id="glucoseTrend" aria-label="стабильно">→</div></div>
+        <div class="unit" id="glucoseUnit">мг/дл</div>
       </div>
     </section>
 
-    <p class="demo-note">Демонстрационный макет · данные глюкозы и погоды пока не подключены</p>
   </main>
-  <script src="app.js"></script>
+  <main class="dashboard dashboard-second" aria-label="Второй дешборд" aria-hidden="true">
+    <section class="second-clock card">
+      <div class="second-clock-face">
+        <svg class="clock-svg" viewBox="0 0 240 240" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Московское время">
+          <circle class="clock-face" cx="120" cy="120" r="113"/>
+          <circle class="clock-ring" cx="120" cy="120" r="103"/>
+          <g class="clock-numbers" text-anchor="middle">
+            <text x="120" y="30">12</text><text x="167" y="47">1</text><text x="201" y="80">2</text><text x="210" y="126">3</text>
+            <text x="201" y="174">4</text><text x="167" y="207">5</text><text x="120" y="216">6</text><text x="73" y="207">7</text>
+            <text x="39" y="174">8</text><text x="30" y="126">9</text><text x="39" y="80">10</text><text x="73" y="47">11</text>
+          </g>
+          <g id="hourHand2"><line class="svg-hand svg-hour" x1="120" y1="120" x2="120" y2="75"/></g>
+          <g id="minuteHand2"><line class="svg-hand svg-minute" x1="120" y1="120" x2="120" y2="49"/></g>
+          <g id="secondHand2"><line class="svg-hand svg-second" x1="120" y1="120" x2="120" y2="37"/></g>
+          <circle class="clock-pin-outer" cx="120" cy="120" r="10"/><circle class="clock-pin" cx="120" cy="120" r="5"/>
+        </svg>
+      </div>
+      <div class="second-date" id="date2">—</div>
+    </section>
+    <section class="second-glucose card">
+      <div class="second-trend-dial" id="glucoseTrend2" role="img" aria-label="Стабильная тенденция">
+        <svg viewBox="0 0 200 200" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+          <circle class="trend-dial-glow" cx="100" cy="100" r="78"/>
+          <circle class="trend-dial-ring" cx="100" cy="100" r="76"/>
+          <circle class="trend-dial-core" cx="100" cy="100" r="70"/>
+          <g id="trendArrow2" class="trend-dial-arrow"><path d="M100 8 L84 43 L116 43 Z"/><path class="trend-dial-arrow-inner" d="M100 19 L91 39 L109 39 Z"/></g>
+          <text id="glucoseText2" class="trend-dial-value" x="100" y="104" text-anchor="middle" dominant-baseline="middle">—</text>
+        </svg>
+      </div>
+      <div class="second-reading" aria-hidden="true"><strong id="glucoseValue2">—</strong></div>
+    </section>
+    <section class="second-weather card">
+      <div class="second-widget-label">ПОГОДА · МОСКВА</div>
+      <div class="second-weather-main"><strong id="temperature2">—°</strong><span id="condition2">—</span></div>
+      <div class="second-weather-meta"><span>ОЩУЩАЕТСЯ <b id="feelsLike2">—</b></span><span>ВЕТЕР <b id="wind2">—</b></span><span>ВЛАЖНОСТЬ <b id="humidity2">—</b></span></div>
+    </section>
+  </main>
+  <nav class="dashboard-dots" aria-label="Переключение дешбордов"><button class="dashboard-dot active" data-dashboard="0" aria-label="Дешборд 1"></button><button class="dashboard-dot" data-dashboard="1" aria-label="Дешборд 2"></button></nav>
+  <script src="app.js?v=canvas25"></script>
 </body>
 </html>
