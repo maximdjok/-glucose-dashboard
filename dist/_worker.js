@@ -1,4 +1,4 @@
-const APP_VERSION = '2026-12-05-wakelock1';
+const APP_VERSION = '2026-12-05-windkmh1';
 
 export default {
   async fetch(request, env) {
@@ -39,7 +39,7 @@ export default {
         const c = data.current;
         const code = Number(c.weather_code);
         const condition = code === 71 || code === 73 || code === 75 || code === 77 ? 'Снег' : code >= 95 ? 'Гроза' : code === 51 || code === 53 || code === 55 || code === 56 || code === 57 ? 'Морось' : code === 61 || code === 63 || code === 65 || code === 66 || code === 67 ? 'Дождь' : code === 1 || code === 2 ? 'Переменная облачность' : code === 3 ? 'Пасмурно' : code === 45 || code === 48 ? 'Туман' : 'Ясно';
-        return Response.json({ temperature: Math.round(c.temperature_2m), feelsLike: Math.round(c.apparent_temperature), humidity: Math.round(c.relative_humidity_2m), wind: Math.round(c.wind_speed_10m / 3.6), condition }, { headers: { 'cache-control': 'public, max-age=600' } });
+        return Response.json({ temperature: Math.round(c.temperature_2m), feelsLike: Math.round(c.apparent_temperature), humidity: Math.round(c.relative_humidity_2m), wind: Math.round(c.wind_speed_10m), condition }, { headers: { 'cache-control': 'public, max-age=600' } });
       } catch { return Response.json({ error: 'Weather connection failed' }, { status: 502 }); }
     }
     return env.ASSETS.fetch(request);
