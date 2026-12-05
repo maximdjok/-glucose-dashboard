@@ -1,6 +1,6 @@
 /* ES5-style client code for older Safari/iPad browsers. */
 (function () {
-  var APP_VERSION = '2026-12-05-canvas25';
+  var APP_VERSION = '2026-12-05-wakelock1';
   var hourHand = document.getElementById('hourHand');
   var minuteHand = document.getElementById('minuteHand');
   var secondHand = document.getElementById('secondHand');
@@ -33,6 +33,8 @@
   var feelsLike2 = document.getElementById('feelsLike2');
   var wind2 = document.getElementById('wind2');
   var humidity2 = document.getElementById('humidity2');
+  var wakeLockButton = document.getElementById('wakeLockButton');
+  var wakeLock = null;
   var currentDashboard = 0;
   var userAgent = navigator.userAgent || '';
   /* iOS 9 Safari can preserve an unknown display value in CSSStyleDeclaration
@@ -49,6 +51,31 @@
   }());
   var selectedHours = 3;
   var latestData = null;
+
+  /* Keep the display awake while the dashboard is open. The feature is
+     deliberately optional so old Safari/iPad engines continue to work. */
+  function setWakeLockState(active) {
+    if (!wakeLockButton) return;
+    wakeLockButton.hidden = !('wakeLock' in navigator);
+    wakeLockButton.className = 'wake-lock-button' + (active ? ' active' : '');
+    wakeLockButton.setAttribute('aria-pressed', active ? 'true' : 'false');
+    wakeLockButton.textContent = active ? '☀' : '○';
+  }
+  function requestWakeLock() {
+    if (!('wakeLock' in navigator) || document.hidden) return;
+    try {
+      navigator.wakeLock.request('screen').then(function (lock) {
+        wakeLock = lock; setWakeLockState(true);
+        lock.addEventListener('release', function () { wakeLock = null; setWakeLockState(false); });
+      })['catch'](function () { setWakeLockState(false); });
+    } catch (e) { setWakeLockState(false); }
+  }
+  function setupWakeLock() {
+    if (!wakeLockButton || !('wakeLock' in navigator)) return;
+    setWakeLockState(false); requestWakeLock();
+    wakeLockButton.addEventListener('click', requestWakeLock);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) requestWakeLock(); });
+  }
 
   function fitViewport() {
     var dashboard = document.querySelector('.dashboard');
@@ -153,7 +180,7 @@
   function loadWeather() { requestJson('/api/weather', function (err, data) { if (err || !data) return; var temp = (data.temperature > 0 ? '+' : '') + data.temperature + '°', feels = (data.feelsLike > 0 ? '+' : '') + data.feelsLike + '°'; temperature.textContent = temp; condition.textContent = data.condition; feelsLike.textContent = feels; wind.textContent = data.wind + ' м/с'; humidity.textContent = data.humidity + '%'; if (temperature2) { temperature2.textContent = temp; condition2.textContent = data.condition; feelsLike2.textContent = feels; wind2.textContent = data.wind + ' м/с'; humidity2.textContent = data.humidity + '%'; } }); }
   function switchDashboard(index) { currentDashboard = index ? 1 : 0; var first = document.querySelector('body > .dashboard:not(.dashboard-second)'), second = document.querySelector('.dashboard-second'), dots = document.querySelectorAll('.dashboard-dot'); if (first) { first.style.display = currentDashboard ? 'none' : (gridSupported ? 'flex' : 'block'); first.setAttribute('aria-hidden', currentDashboard ? 'true' : 'false'); } if (second) { second.style.display = currentDashboard ? (gridSupported ? 'grid' : 'block') : 'none'; second.setAttribute('aria-hidden', currentDashboard ? 'false' : 'true'); } for (var i = 0; i < dots.length; i++) dots[i].className = 'dashboard-dot' + (i === currentDashboard ? ' active' : ''); try { window.localStorage.setItem('dashboardIndex', String(currentDashboard)); } catch (e) {} }
   function setupDashboardSwitching() { var dots = document.querySelectorAll('.dashboard-dot'), i; for (i = 0; i < dots.length; i++) (function (dot) { dot.addEventListener('click', function () { switchDashboard(Number(dot.getAttribute('data-dashboard'))); }); })(dots[i]); document.addEventListener('keydown', function (e) { if (e.keyCode === 37 || e.keyCode === 39) switchDashboard(e.keyCode === 39 ? 1 : 0); }); var startX = null; document.addEventListener('touchstart', function (e) { if (e.touches && e.touches.length) startX = e.touches[0].clientX; }, false); document.addEventListener('touchend', function (e) { if (startX === null || !e.changedTouches || !e.changedTouches.length) return; var dx = e.changedTouches[0].clientX - startX; startX = null; if (Math.abs(dx) > 45) switchDashboard(dx < 0 ? 1 : 0); }, false); var saved = null; try { saved = window.localStorage.getItem('dashboardIndex'); } catch (e) {} /* Do not restore dashboard 2 on the old Safari fallback path: it is the safest recovery from a stale saved layout. */ switchDashboard(oldIosSafari ? 0 : (saved === '1' ? 1 : 0)); }
-  fitViewport();
+  fitViewport(); setupWakeLock();
   window.addEventListener('resize', fitViewport);
   window.addEventListener('orientationchange', fitViewport);
   updateClock(); setupDashboardSwitching(); setInterval(updateClock, 1000); loadGlucose(); setInterval(loadGlucose, 60000); loadWeather(); setInterval(loadWeather, 600000); checkForUpdate(); setInterval(checkForUpdate, 60000);

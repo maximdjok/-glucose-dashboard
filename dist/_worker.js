@@ -1,4 +1,4 @@
-const APP_VERSION = '2026-12-05-canvas25';
+const APP_VERSION = '2026-12-05-wakelock1';
 
 export default {
   async fetch(request, env) {
