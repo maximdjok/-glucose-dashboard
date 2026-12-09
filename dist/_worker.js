@@ -1,4 +1,4 @@
-const APP_VERSION = '2026-12-05-windkmh1';
+const APP_VERSION = '2026-12-05-currenttone1';
 
 export default {
   async fetch(request, env) {

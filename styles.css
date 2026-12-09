@@ -56,6 +56,9 @@ h1 { margin: 0; font-size: clamp(1.7rem, 4vw, 2.7rem); letter-spacing: -.04em; }
 .chart .line.low { stroke: var(--low); }
 .chart .line.high { stroke: var(--high); }
 .chart .current-point { fill: var(--accent); stroke: #1a2531; stroke-width: 5; }
+.chart .current-point.good { fill: #78a982; }
+.chart .current-point.low { fill: #d95757; }
+.chart .current-point.high { fill: #d6ad4d; }
 .chart .reading-dot { stroke: #121b25; stroke-width: 2; }
 .chart .reading-dot.good { fill: #78a982; }
 .chart .reading-dot.low { fill: #d95757; }

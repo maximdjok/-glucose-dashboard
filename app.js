@@ -1,6 +1,6 @@
 /* ES5-style client code for older Safari/iPad browsers. */
 (function () {
-  var APP_VERSION = '2026-12-05-windkmh1';
+  var APP_VERSION = '2026-12-05-currenttone1';
   var hourHand = document.getElementById('hourHand');
   var minuteHand = document.getElementById('minuteHand');
   var secondHand = document.getElementById('secondHand');
@@ -156,7 +156,8 @@
     if (targetBand) { targetBand.setAttribute('y', upperY.toFixed(1)); targetBand.setAttribute('height', Math.max(0, lowerY - upperY).toFixed(1)); }
     var lineIds = ['glucoseLineHigh', 'glucoseLineGood', 'glucoseLineLow'];
     for (i = 0; i < lineIds.length; i++) document.getElementById(lineIds[i]).setAttribute('d', path);
-    var last = points[points.length - 1]; currentPoint.setAttribute('cx', x(last.time)); currentPoint.setAttribute('cy', y(last.value)); currentPoint.setAttribute('r', '7');
+    var last = points[points.length - 1], lastTone = last.value < 80 ? 'low' : (last.value > 130 ? 'high' : 'good');
+    currentPoint.setAttribute('cx', x(last.time)); currentPoint.setAttribute('cy', y(last.value)); currentPoint.setAttribute('r', '7'); currentPoint.setAttribute('class', 'current-point ' + lastTone);
     var dots = '';
     for (i = 0; i < points.length; i++) {
       var tone = points[i].value < 80 ? 'low' : (points[i].value > 130 ? 'high' : 'good');
