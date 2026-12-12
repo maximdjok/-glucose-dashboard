@@ -25,6 +25,7 @@ body {
 }
 
 .dashboard { width: min(1120px, 100%); margin: auto; padding: clamp(14px, 3vw, 32px); }
+.dashboard-third { display: none; }
 .eyebrow, .card-label { margin: 0 0 6px; color: var(--muted); font-size: .82rem; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; }
 h1 { margin: 0; font-size: clamp(1.7rem, 4vw, 2.7rem); letter-spacing: -.04em; }
 .live { color: #c9d2dc; font-size: .75rem; white-space: nowrap; }

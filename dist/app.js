@@ -1,6 +1,6 @@
 /* ES5-style client code for older Safari/iPad browsers. */
 (function () {
-  var APP_VERSION = '2026-12-12-offlineflow1';
+  var APP_VERSION = '2026-12-12-thirdscreen1';
   var hourHand = document.getElementById('hourHand');
   var minuteHand = document.getElementById('minuteHand');
   var secondHand = document.getElementById('secondHand');
@@ -38,6 +38,11 @@
   var humidity2 = document.getElementById('humidity2');
   var wakeLockButton = document.getElementById('wakeLockButton');
   var wakeLock = null;
+  var dashboardFirst = document.querySelector('body > .dashboard:not(.dashboard-second):not(.dashboard-third)');
+  var dashboardThird = document.querySelector('.dashboard-third');
+  var hourHand3 = null, minuteHand3 = null, secondHand3 = null, dateLabel3 = null;
+  var temperature3 = null, condition3 = null, feelsLike3 = null, wind3 = null, humidity3 = null;
+  var thirdReady = false;
   var currentDashboard = 0;
   var userAgent = navigator.userAgent || '';
   /* iOS 9 Safari can preserve an unknown display value in CSSStyleDeclaration
@@ -54,6 +59,16 @@
   }());
   var selectedHours = 3;
   var latestData = null;
+
+  function setupThirdDashboard() {
+    if (!dashboardFirst || !dashboardThird || thirdReady) return;
+    dashboardThird.innerHTML = dashboardFirst.innerHTML;
+    hourHand3 = dashboardThird.querySelector('#hourHand'); minuteHand3 = dashboardThird.querySelector('#minuteHand'); secondHand3 = dashboardThird.querySelector('#secondHand'); dateLabel3 = dashboardThird.querySelector('#date');
+    temperature3 = dashboardThird.querySelector('#temperature'); condition3 = dashboardThird.querySelector('#condition'); feelsLike3 = dashboardThird.querySelector('#feelsLike'); wind3 = dashboardThird.querySelector('#wind'); humidity3 = dashboardThird.querySelector('#humidity');
+    thirdReady = true;
+  }
+
+  setupThirdDashboard();
 
   /* Keep the display awake while the dashboard is open. The feature is
      deliberately optional so old Safari/iPad engines continue to work. */
@@ -100,6 +115,8 @@
     dashboard.style.transform = transform;
     var second = document.querySelector('.dashboard-second');
     if (second) { second.setAttribute('data-orientation', landscape ? 'landscape' : 'portrait'); second.style.width = baseW + 'px'; second.style.height = baseH + 'px'; second.style.left = dashboard.style.left; second.style.top = dashboard.style.top; second.style.webkitTransform = transform; second.style.transform = transform; }
+    var third = document.querySelector('.dashboard-third');
+    if (third) { third.setAttribute('data-orientation', landscape ? 'landscape' : 'portrait'); third.style.width = baseW + 'px'; third.style.height = baseH + 'px'; third.style.left = dashboard.style.left; third.style.top = dashboard.style.top; third.style.webkitTransform = transform; third.style.transform = transform; }
     var detailsBase = landscape ? Math.max(190, Math.min(230, Math.round(baseH * .34))) : 480;
     var details = dashboard.querySelector('.details');
     if (details) details.style.flexBasis = detailsBase + 'px';
@@ -122,11 +139,14 @@
     minuteHand.setAttribute('transform', 'rotate(' + (m * 6 + s / 10) + ',120,120)');
     secondHand.setAttribute('transform', 'rotate(' + (s * 6) + ',120,120)');
     if (hourHand2) { hourHand2.setAttribute('transform', 'rotate(' + ((h % 12) * 30 + m / 2) + ',120,120)'); minuteHand2.setAttribute('transform', 'rotate(' + (m * 6 + s / 10) + ',120,120)'); secondHand2.setAttribute('transform', 'rotate(' + (s * 6) + ',120,120)'); }
+    if (hourHand3) { hourHand3.setAttribute('transform', 'rotate(' + ((h % 12) * 30 + m / 2) + ',120,120)'); minuteHand3.setAttribute('transform', 'rotate(' + (m * 6 + s / 10) + ',120,120)'); secondHand3.setAttribute('transform', 'rotate(' + (s * 6) + ',120,120)'); }
     var months = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
     dateLabel.textContent = d.getUTCDate() + ' ' + months[d.getUTCMonth()];
     if (dateLabel2) dateLabel2.textContent = d.getUTCDate() + ' ' + months[d.getUTCMonth()];
+    if (dateLabel3) dateLabel3.textContent = d.getUTCDate() + ' ' + months[d.getUTCMonth()];
     var day = d.getUTCDay(), days = document.querySelectorAll('#week span');
     for (var i = 0; i < days.length; i++) { var has = Number(days[i].getAttribute('data-day')) === day; days[i].className = has ? (days[i].className.indexOf('current') < 0 ? days[i].className + ' current' : days[i].className) : days[i].className.replace(' current', ''); }
+    if (dashboardThird) { var days3 = dashboardThird.querySelectorAll('#week span'); for (var j = 0; j < days3.length; j++) { var has3 = Number(days3[j].getAttribute('data-day')) === day; days3[j].className = has3 ? (days3[j].className.indexOf('current') < 0 ? days3[j].className + ' current' : days3[j].className) : days3[j].className.replace(' current', ''); } }
   }
   function requestJson(path, done) {
     var xhr = new XMLHttpRequest(), finished = false; xhr.open('GET', path, true); xhr.setRequestHeader('Cache-Control', 'no-cache'); xhr.timeout = 15000;
@@ -179,13 +199,29 @@
     var firstHour = Math.ceil(start / 3600000) * 3600000, lastHour = Math.floor(end / 3600000) * 3600000, labels = '';
     for (var t = firstHour; t <= lastHour; t += 3600000) { var d = new Date(t + 3 * 3600000), left = ((t - start) / (end - start)) * 100; labels += '<span style="left:' + left.toFixed(3) + '%">' + pad(d.getUTCHours()) + '</span>'; }
     chartTimes.innerHTML = labels;
+    mirrorThirdDashboard();
+  }
+  function mirrorThirdDashboard() {
+    if (!thirdReady || !dashboardFirst || !dashboardThird) return;
+    var firstChart = dashboardFirst.querySelector('.chart'), thirdChart = dashboardThird.querySelector('.chart');
+    var firstTimes = dashboardFirst.querySelector('.times'), thirdTimes = dashboardThird.querySelector('.times');
+    var firstCopy = dashboardFirst.querySelector('.glucose-copy'), thirdCopy = dashboardThird.querySelector('.glucose-copy');
+    if (firstChart && thirdChart) thirdChart.innerHTML = firstChart.innerHTML;
+    if (firstTimes && thirdTimes) thirdTimes.innerHTML = firstTimes.innerHTML;
+    if (firstCopy && thirdCopy) thirdCopy.innerHTML = firstCopy.innerHTML;
+    var firstLabels = dashboardFirst.querySelectorAll('.range-label'), thirdLabels = dashboardThird.querySelectorAll('.range-label');
+    for (var i = 0; i < firstLabels.length && i < thirdLabels.length; i++) { thirdLabels[i].textContent = firstLabels[i].textContent; thirdLabels[i].style.top = firstLabels[i].style.top; }
+    var firstRefresh = dashboardFirst.querySelector('#updatedLabel'), thirdRefresh = dashboardThird.querySelector('#updatedLabel');
+    if (firstRefresh && thirdRefresh) thirdRefresh.textContent = firstRefresh.textContent;
+    var firstPeriods = dashboardFirst.querySelectorAll('.period'), thirdPeriods = dashboardThird.querySelectorAll('.period');
+    for (var j = 0; j < firstPeriods.length && j < thirdPeriods.length; j++) thirdPeriods[j].className = firstPeriods[j].className;
   }
   function trendGlyph(value) { var s = String(value || '').toLowerCase(); if (s === '↗' || s === '↘' || s === '→') return s; if (s.indexOf('doubleup') >= 0 || s.indexOf('singleup') >= 0 || s.indexOf('up') >= 0) return '↗'; if (s.indexOf('doubledown') >= 0 || s.indexOf('singledown') >= 0 || s.indexOf('down') >= 0) return '↘'; if (s.indexOf('fortyfiveup') >= 0) return '↗'; if (s.indexOf('fortyfivedown') >= 0) return '↘'; return '→'; }
   function trendImage(value) { var s = String(value || '').toLowerCase(); if (s === '↘' || s.indexOf('fortyfivedown') >= 0 || s.indexOf('down-right') >= 0 || s.indexOf('downright') >= 0) return ['assets/trend/trend-down-right.jpg', 'Тенденция вниз вправо']; if (s === '↗' || s.indexOf('fortyfiveup') >= 0 || s.indexOf('up-right') >= 0 || s.indexOf('upright') >= 0) return ['assets/trend/trend-up-right.jpg', 'Тенденция вверх вправо']; if (s === '↑' || s.indexOf('singleup') >= 0 || s.indexOf('doubleup') >= 0 || s === 'up') return ['assets/trend/trend-up.jpg', 'Тенденция вверх']; if (s === '↓' || s.indexOf('singledown') >= 0 || s.indexOf('doubledown') >= 0 || s === 'down') return ['assets/trend/trend-down.jpg', 'Тенденция вниз']; return ['assets/trend/trend-right.jpg', 'Стабильная тенденция']; }
   function trendAngle(value) { var s = String(value || '').toLowerCase(); if (s === '↘' || s.indexOf('fortyfivedown') >= 0 || s.indexOf('down-right') >= 0 || s.indexOf('downright') >= 0) return [135, 'Тенденция вниз вправо']; if (s === '↗' || s.indexOf('fortyfiveup') >= 0 || s.indexOf('up-right') >= 0 || s.indexOf('upright') >= 0) return [45, 'Тенденция вверх вправо']; if (s === '↑' || s.indexOf('singleup') >= 0 || s.indexOf('doubleup') >= 0 || s === 'up') return [0, 'Тенденция вверх']; if (s === '↓' || s.indexOf('singledown') >= 0 || s.indexOf('doubledown') >= 0 || s === 'down') return [180, 'Тенденция вниз']; return [90, 'Стабильная тенденция']; }
   function setGlucoseOffline(offline) {
     var arrow = document.querySelector('#glucoseTrend .trend-arrow');
-    if (glucoseCard) glucoseCard.className = offline ? 'glucose offline' : 'glucose';
+    if (glucoseCard) glucoseCard.className = offline ? 'glucose card offline' : 'glucose card';
     if (secondGlucoseCard) secondGlucoseCard.className = offline ? 'second-glucose card offline' : 'second-glucose card';
     glucoseTrend.className = offline ? 'trend offline' : 'trend';
     glucoseTrend.setAttribute('aria-label', offline ? 'нет связи' : 'тенденция глюкозы');
@@ -200,11 +236,12 @@
       if (glucoseText2) glucoseText2.className = 'trend-dial-value';
       if (trendStop2) trendStop2.style.display = '';
     }
+    mirrorThirdDashboard();
   }
   function loadGlucose() { requestJson('/api/glucose', function (err, data) { if (err || !data || !data.current) { updatedLabel.textContent = 'нет связи'; setGlucoseOffline(true); if (latestData) renderChart(latestData); return; } var direction = trendGlyph(data.current.direction), arrow = trendAngle(data.current.direction); glucoseValue.textContent = String(data.current.value); glucoseUnit.textContent = data.current.unit === 'mmol/L' ? 'ммоль/л' : 'мг/дл'; glucoseTrend.className = 'trend'; var trendArrow = document.querySelector('#glucoseTrend .trend-arrow'); if (trendArrow) trendArrow.textContent = direction; glucoseTrend.setAttribute('aria-label', direction === '→' ? 'стабильно' : 'изменение'); if (glucoseValue2) { glucoseValue2.textContent = String(data.current.value); if (glucoseText2) glucoseText2.textContent = String(data.current.value); glucoseTrend2.setAttribute('aria-label', arrow[1]); document.getElementById('trendArrow2').setAttribute('transform', 'rotate(' + arrow[0] + ',100,100)'); } setGlucoseOffline(false); latestData = data; renderChart(data); var d = moscowDate(); updatedLabel.textContent = pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()); }); }
-  function loadWeather() { requestJson('/api/weather', function (err, data) { if (err || !data) return; var temp = (data.temperature > 0 ? '+' : '') + data.temperature + '°', feels = (data.feelsLike > 0 ? '+' : '') + data.feelsLike + '°', windText = data.wind + ' км/ч'; temperature.textContent = temp; condition.textContent = data.condition; feelsLike.textContent = feels; wind.textContent = windText; humidity.textContent = data.humidity + '%'; if (temperature2) { temperature2.textContent = temp; condition2.textContent = data.condition; feelsLike2.textContent = feels; wind2.textContent = windText; humidity2.textContent = data.humidity + '%'; } }); }
-  function switchDashboard(index) { currentDashboard = index ? 1 : 0; var first = document.querySelector('body > .dashboard:not(.dashboard-second)'), second = document.querySelector('.dashboard-second'), dots = document.querySelectorAll('.dashboard-dot'); if (first) { first.style.display = currentDashboard ? 'none' : (gridSupported ? 'flex' : 'block'); first.setAttribute('aria-hidden', currentDashboard ? 'true' : 'false'); } if (second) { second.style.display = currentDashboard ? (gridSupported ? 'grid' : 'block') : 'none'; second.setAttribute('aria-hidden', currentDashboard ? 'false' : 'true'); } for (var i = 0; i < dots.length; i++) dots[i].className = 'dashboard-dot' + (i === currentDashboard ? ' active' : ''); try { window.localStorage.setItem('dashboardIndex', String(currentDashboard)); } catch (e) {} }
-  function setupDashboardSwitching() { var dots = document.querySelectorAll('.dashboard-dot'), i; for (i = 0; i < dots.length; i++) (function (dot) { dot.addEventListener('click', function () { switchDashboard(Number(dot.getAttribute('data-dashboard'))); }); })(dots[i]); document.addEventListener('keydown', function (e) { if (e.keyCode === 37 || e.keyCode === 39) switchDashboard(e.keyCode === 39 ? 1 : 0); }); var startX = null; document.addEventListener('touchstart', function (e) { if (e.touches && e.touches.length) startX = e.touches[0].clientX; }, false); document.addEventListener('touchend', function (e) { if (startX === null || !e.changedTouches || !e.changedTouches.length) return; var dx = e.changedTouches[0].clientX - startX; startX = null; if (Math.abs(dx) > 45) switchDashboard(dx < 0 ? 1 : 0); }, false); var saved = null; try { saved = window.localStorage.getItem('dashboardIndex'); } catch (e) {} /* Do not restore dashboard 2 on the old Safari fallback path: it is the safest recovery from a stale saved layout. */ switchDashboard(oldIosSafari ? 0 : (saved === '1' ? 1 : 0)); }
+  function loadWeather() { requestJson('/api/weather', function (err, data) { if (err || !data) return; var temp = (data.temperature > 0 ? '+' : '') + data.temperature + '°', feels = (data.feelsLike > 0 ? '+' : '') + data.feelsLike + '°', windText = data.wind + ' км/ч'; temperature.textContent = temp; condition.textContent = data.condition; feelsLike.textContent = feels; wind.textContent = windText; humidity.textContent = data.humidity + '%'; if (temperature2) { temperature2.textContent = temp; condition2.textContent = data.condition; feelsLike2.textContent = feels; wind2.textContent = windText; humidity2.textContent = data.humidity + '%'; } if (temperature3) { temperature3.textContent = temp; condition3.textContent = data.condition; feelsLike3.textContent = feels; wind3.textContent = windText; humidity3.textContent = data.humidity + '%'; } }); }
+  function switchDashboard(index) { currentDashboard = ((index % 3) + 3) % 3; var first = dashboardFirst, second = document.querySelector('.dashboard-second'), third = dashboardThird, dots = document.querySelectorAll('.dashboard-dot'); if (first) { first.style.display = currentDashboard === 0 ? (gridSupported ? 'flex' : 'block') : 'none'; first.setAttribute('aria-hidden', currentDashboard === 0 ? 'false' : 'true'); } if (second) { second.style.display = currentDashboard === 1 ? (gridSupported ? 'grid' : 'block') : 'none'; second.setAttribute('aria-hidden', currentDashboard === 1 ? 'false' : 'true'); } if (third) { third.style.display = currentDashboard === 2 ? (gridSupported ? 'flex' : 'block') : 'none'; third.setAttribute('aria-hidden', currentDashboard === 2 ? 'false' : 'true'); } for (var i = 0; i < dots.length; i++) dots[i].className = 'dashboard-dot' + (i === currentDashboard ? ' active' : ''); try { window.localStorage.setItem('dashboardIndex', String(currentDashboard)); } catch (e) {} }
+  function setupDashboardSwitching() { var dots = document.querySelectorAll('.dashboard-dot'), i; for (i = 0; i < dots.length; i++) (function (dot) { dot.addEventListener('click', function () { switchDashboard(Number(dot.getAttribute('data-dashboard'))); }); })(dots[i]); document.addEventListener('keydown', function (e) { if (e.keyCode === 37 || e.keyCode === 39) switchDashboard(currentDashboard + (e.keyCode === 39 ? 1 : -1)); }); var startX = null; document.addEventListener('touchstart', function (e) { if (e.touches && e.touches.length) startX = e.touches[0].clientX; }, false); document.addEventListener('touchend', function (e) { if (startX === null || !e.changedTouches || !e.changedTouches.length) return; var dx = e.changedTouches[0].clientX - startX; startX = null; if (Math.abs(dx) > 45) switchDashboard(currentDashboard + (dx < 0 ? 1 : -1)); }, false); var saved = null; try { saved = Number(window.localStorage.getItem('dashboardIndex')); } catch (e) {} /* Keep the old Safari fallback on the first dashboard. */ switchDashboard(oldIosSafari || isNaN(saved) ? 0 : saved); }
   fitViewport(); setupWakeLock();
   window.addEventListener('resize', fitViewport);
   window.addEventListener('orientationchange', fitViewport);
