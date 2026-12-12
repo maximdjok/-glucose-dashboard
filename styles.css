@@ -629,6 +629,9 @@ body { position: relative; }
   -webkit-transform: none !important;
   overflow: visible !important;
 }
+.old-ios-safari .dashboard[aria-hidden="true"] {
+  display: none !important;
+}
 .old-ios-safari .dashboard > .details,
 .old-ios-safari .details {
   display: block !important;
@@ -975,4 +978,89 @@ body { position: relative; }
   position: absolute;
   left: 0;
   bottom: 0;
+}
+
+/* Short landscape screens (phone browser chrome and compact iPad windows).
+   Keep the weather facts in their own vertical band and reserve enough width
+   for the large glucose value plus its trend indicator. */
+@media (orientation: landscape) and (max-height: 600px) {
+  .dashboard-third[data-orientation="landscape"] > .weather-card .weather-head {
+    height: 86px;
+  }
+  .dashboard-third[data-orientation="landscape"] > .weather-card .temperature {
+    font-size: 4rem;
+    line-height: .72;
+  }
+  .dashboard-third[data-orientation="landscape"] > .weather-card .condition {
+    bottom: 0;
+    font-size: .88rem;
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .dashboard-third[data-orientation="landscape"] > .weather-card .weather-meta {
+    bottom: 10px;
+    padding-top: 6px;
+  }
+  .dashboard-third[data-orientation="landscape"] .glucose .glucose-copy {
+    flex-basis: 188px;
+    width: 188px;
+    min-width: 188px;
+  }
+  .dashboard-third[data-orientation="landscape"] .glucose .chart-wrap {
+    margin-right: 10px;
+  }
+}
+
+/* iOS 7–9 Safari has no reliable Grid implementation.  The third screen
+   keeps the same visual hierarchy there with a float-based two-column frame,
+   while its portrait mode remains a simple vertical flow. */
+.old-ios-safari .dashboard-third[data-orientation="landscape"] {
+  display: block !important;
+  width: 94% !important;
+  height: calc(100vh - 32px) !important;
+  min-height: 0 !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .clock-card,
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .weather-card,
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .glucose {
+  box-sizing: border-box !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  display: block !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .clock-card {
+  float: left;
+  width: calc(58% - 7px) !important;
+  height: 100% !important;
+  padding: 14px !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .weather-card,
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .glucose {
+  float: right;
+  width: calc(42% - 7px) !important;
+  height: calc(50% - 7px) !important;
+  padding: 14px !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .weather-card {
+  margin-bottom: 14px !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"]:after {
+  content: "";
+  display: block;
+  clear: both;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] .clock-card .clock-content {
+  height: 100%;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] .glucose .glucose-copy {
+  flex-basis: 188px;
+  width: 188px;
+  min-width: 188px;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .glucose {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: stretch !important;
 }
