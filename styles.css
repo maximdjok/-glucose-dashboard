@@ -1523,3 +1523,61 @@ body { position: relative; }
 .old-ios-safari .dashboard-third[data-orientation="landscape"] > .glucose .reading-row strong {
   font-size: 5.8rem;
 }
+
+/* Old iPad final layout pass.  The legacy screen is a real two-column canvas,
+   so its outer frame must use the full viewport instead of inheriting the
+   desktop 94% max-width gutter.  Keep the clock group centred, move the
+   weather facts into the same visual band as the temperature, and anchor the
+   glucose refresh timestamp to its card rather than to the reading copy. */
+.old-ios-safari .dashboard-third[data-orientation="landscape"] {
+  width: 100% !important;
+  margin: 0 !important;
+  padding: 18px 12px 28px !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .clock-card {
+  width: calc(44% - 7px) !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .weather-card,
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .glucose {
+  width: calc(56% - 7px) !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] .clock {
+  flex-basis: 320px !important;
+  width: 320px !important;
+  height: 320px !important;
+  margin-top: 0 !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] .date-copy {
+  margin-top: 32px !important;
+  gap: 16px !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] .week {
+  width: 300px !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .weather-card .weather-meta {
+  top: 58% !important;
+  bottom: auto !important;
+  left: 54% !important;
+  transform: translate(-50%, -50%) !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .glucose {
+  position: relative !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .glucose .glucose-copy {
+  position: static !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .glucose .glucose-copy > .refresh-label {
+  position: absolute !important;
+  top: 12px !important;
+  right: 14px !important;
+  margin: 0 !important;
+}
+.old-ios-safari .dashboard-dots {
+  position: fixed !important;
+  left: 50% !important;
+  right: auto !important;
+  bottom: 10px !important;
+  margin: 0 !important;
+  transform: translateX(-50%) !important;
+  -webkit-transform: translateX(-50%) !important;
+}
