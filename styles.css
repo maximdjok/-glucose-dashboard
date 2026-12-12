@@ -1581,3 +1581,68 @@ body { position: relative; }
   transform: translateX(-50%) !important;
   -webkit-transform: translateX(-50%) !important;
 }
+
+/* Old iPad readability pass: avoid relying on flex/grid gap (unsupported by
+   the original Safari engine) and give every value an explicit rhythm. */
+.old-ios-safari .dashboard-third[data-orientation="landscape"] {
+  height: calc(100vh - 12px) !important;
+  padding-bottom: 8px !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] .date-copy {
+  gap: 0 !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] .date-copy strong {
+  margin-bottom: 24px !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .weather-card .weather-meta {
+  top: 24% !important;
+  left: 54% !important;
+  gap: 0 !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .weather-card .weather-meta > div {
+  gap: 0 !important;
+  margin-bottom: 9px !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .weather-card .weather-meta > div:last-child {
+  margin-bottom: 0 !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .weather-card .weather-meta small {
+  flex-basis: auto !important;
+  margin-right: 22px !important;
+  text-align: right;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .glucose .chart {
+  height: 270px !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .glucose .chart .grid-label {
+  font-size: 15px !important;
+  stroke-width: 2.5px !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .glucose .reading-row {
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 0 !important;
+  margin-top: 0 !important;
+  transform: translateY(-10px);
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .glucose .reading-row strong {
+  margin-bottom: 14px !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .glucose .trend {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  color: #78a982 !important;
+  background: transparent !important;
+  font-size: 3.25rem !important;
+  line-height: .72 !important;
+  padding: 0 !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .glucose .trend-arrow {
+  display: block !important;
+  color: #78a982 !important;
+  text-shadow: 0 0 9px rgba(120,169,130,.22);
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .glucose .trend.offline .trend-arrow {
+  display: none !important;
+}
