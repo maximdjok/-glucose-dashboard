@@ -1459,3 +1459,67 @@ body { position: relative; }
 .dashboard-third > .glucose .reading-row strong {
   white-space: nowrap;
 }
+
+/* Legacy iPad landscape refinement: keep the same third-screen hierarchy,
+   but use the larger physical canvas more deliberately. The clock gets a
+   real focal area, the weather remains compact, and the plot receives the
+   vertical space it needs instead of leaving a hollow glucose card. */
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .clock-card {
+  padding: 18px !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] .clock-card .clock-content {
+  height: 100% !important;
+  justify-content: center !important;
+  gap: 0 !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] .clock {
+  flex-basis: 300px !important;
+  width: 300px !important;
+  height: 300px !important;
+  margin-top: 20px;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] .date-copy {
+  width: 100%;
+  margin-top: 24px !important;
+  gap: 8px;
+  align-items: center;
+  padding-bottom: 4px;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] .date-copy strong {
+  font-size: 3.2rem !important;
+  line-height: .9;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] .week {
+  width: 290px !important;
+  max-width: 100%;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] .week span {
+  font-size: .84rem;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .weather-card {
+  height: calc(32% - 7px) !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .glucose {
+  height: calc(68% - 7px) !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .glucose .chart {
+  height: 250px !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .glucose .chart-wrap {
+  flex: 1 1 auto;
+  align-self: center;
+  margin-right: 12px;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .glucose .glucose-copy {
+  flex-basis: 170px;
+  width: 170px;
+  min-width: 170px;
+  align-self: center;
+  padding-top: 0;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .glucose .reading-row {
+  margin-top: 12px !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .glucose .reading-row strong {
+  font-size: 5.8rem;
+}
