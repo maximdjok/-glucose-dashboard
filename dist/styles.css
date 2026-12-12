@@ -1011,6 +1011,49 @@ body { position: relative; }
   }
 }
 
+/* Portrait has a different vertical budget: keep the weather compact while
+   reserving a real reading band below the taller plot. */
+.dashboard-third[data-orientation="portrait"] {
+  grid-template-rows: minmax(0, 1.2fr) minmax(0, .48fr) minmax(0, 1.12fr);
+}
+.dashboard-third[data-orientation="portrait"] > .glucose .chart {
+  height: 125px;
+}
+.dashboard-third[data-orientation="portrait"] > .glucose .glucose-copy {
+  flex: 0 0 108px;
+  width: 100%;
+  min-width: 0;
+  min-height: 108px;
+}
+.dashboard-third[data-orientation="portrait"] > .glucose .reading-row strong {
+  font-size: 5.2rem;
+}
+.dashboard-third[data-orientation="portrait"] > .glucose .trend,
+.dashboard-third[data-orientation="portrait"] > .glucose .trend.offline {
+  font-size: 2.2rem;
+}
+.dashboard-third[data-orientation="portrait"] > .glucose .trend-stop {
+  width: 38px;
+  height: 38px;
+  font-size: 8px;
+}
+.dashboard-third[data-orientation="portrait"] > .weather-card .weather-head {
+  height: 56px;
+}
+.dashboard-third[data-orientation="portrait"] > .weather-card .temperature {
+  font-size: 3.8rem;
+}
+.dashboard-third[data-orientation="portrait"] > .weather-card .weather-meta {
+  margin-top: 3px;
+  padding-top: 5px;
+}
+.dashboard-third[data-orientation="portrait"] > .weather-card .weather-meta small {
+  font-size: .68rem;
+}
+.dashboard-third[data-orientation="portrait"] > .weather-card .weather-meta strong {
+  font-size: 1.16rem;
+}
+
 /* iOS 7–9 Safari has no reliable Grid implementation.  The third screen
    keeps the same visual hierarchy there with a float-based two-column frame,
    while its portrait mode remains a simple vertical flow. */
@@ -1110,4 +1153,146 @@ body { position: relative; }
 .old-ios-safari .dashboard-third[data-orientation="landscape"] > .weather-card,
 .old-ios-safari .dashboard-third[data-orientation="landscape"] > .glucose {
   width: calc(52% - 7px) !important;
+}
+
+/* Third-screen refinement: make the clock column quieter and give its
+   circular clock more room inside the narrower card. The right column gets
+   the extra width and the glucose card gets the extra vertical space. */
+.dashboard-third[data-orientation="landscape"] {
+  grid-template-columns: minmax(0, .78fr) minmax(0, 1.22fr);
+  grid-template-rows: minmax(0, .72fr) minmax(0, 1.28fr);
+}
+.dashboard-third[data-orientation="landscape"] .clock {
+  flex-basis: 250px;
+  width: 250px;
+  height: 250px;
+}
+.dashboard-third[data-orientation="landscape"] .date-copy strong {
+  font-size: 2.85rem;
+}
+.dashboard-third[data-orientation="landscape"] .week {
+  width: 276px;
+  gap: 0;
+}
+.dashboard-third[data-orientation="landscape"] .week span {
+  padding-left: 0;
+  padding-right: 0;
+  font-size: .78rem;
+}
+
+/* The compact weather card keeps only the useful facts. */
+.dashboard-third > .weather-card .card-label,
+.dashboard-third > .weather-card .condition {
+  display: none;
+}
+.dashboard-third > .weather-card .weather-head {
+  height: 64px;
+}
+.dashboard-third > .weather-card .weather-head > div:first-child {
+  height: 100%;
+}
+.dashboard-third > .weather-card .temperature {
+  margin-top: 0;
+  font-size: 4.1rem;
+  line-height: .78;
+}
+.dashboard-third > .weather-card .weather-icon {
+  transform: scale(.72);
+  transform-origin: top right;
+}
+.dashboard-third > .weather-card .weather-meta {
+  position: static;
+  left: auto;
+  right: auto;
+  bottom: auto;
+  margin-top: 4px;
+  padding-top: 6px;
+  gap: 8px;
+}
+.dashboard-third > .weather-card .weather-meta small {
+  font-size: .72rem;
+  letter-spacing: 0;
+}
+.dashboard-third > .weather-card .weather-meta strong {
+  font-size: 1.28rem;
+}
+
+/* Give the plot all of the space previously used by the period controls. */
+.dashboard-third > .glucose .chart-title {
+  display: none;
+}
+.dashboard-third > .glucose .chart {
+  height: 142px;
+}
+.dashboard-third > .glucose .glucose-copy {
+  flex-basis: 140px;
+  width: 140px;
+  min-width: 140px;
+}
+.dashboard-third > .glucose .reading-row {
+  flex-direction: column;
+  gap: 3px;
+}
+.dashboard-third > .glucose .reading-row strong {
+  font-size: 6.2rem;
+}
+.dashboard-third > .glucose .trend,
+.dashboard-third > .glucose .trend.offline {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 0;
+  height: auto;
+  min-height: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 0;
+  font-size: 2.5rem;
+  line-height: .8;
+}
+
+/* Keep the same hierarchy in the old-Safari float layout. */
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .clock-card {
+  width: calc(44% - 7px) !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .weather-card,
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .glucose {
+  width: calc(56% - 7px) !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] .clock {
+  flex-basis: 250px;
+  width: 250px;
+  height: 250px;
+}
+
+@media (orientation: landscape) and (max-height: 600px) {
+  .dashboard-third[data-orientation="landscape"] > .glucose .chart {
+    height: 132px;
+  }
+  .dashboard-third[data-orientation="landscape"] > .weather-card .weather-head {
+    height: 58px;
+  }
+  .dashboard-third[data-orientation="landscape"] > .weather-card .temperature {
+    font-size: 3.8rem;
+  }
+  .dashboard-third[data-orientation="landscape"] > .weather-card .weather-meta {
+    margin-top: 3px;
+    padding-top: 5px;
+  }
+  .dashboard-third[data-orientation="landscape"] > .weather-card .weather-meta small {
+    font-size: .68rem;
+  }
+.dashboard-third[data-orientation="landscape"] > .weather-card .weather-meta strong {
+    font-size: 1.18rem;
+  }
+}
+
+/* Final legacy-fallback sizing, after the base float rules. */
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .weather-card {
+  height: calc(36% - 7px) !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .glucose {
+  height: calc(64% - 7px) !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .glucose .chart {
+  height: 200px;
 }
