@@ -208,7 +208,7 @@
   fitViewport(); setupWakeLock();
   window.addEventListener('resize', fitViewport);
   window.addEventListener('orientationchange', fitViewport);
-  updateClock(); setupDashboardSwitching(); setInterval(updateClock, 1000); loadGlucose(); setInterval(loadGlucose, 60000); setInterval(function () { if (latestData) renderChart(latestData); }, 1000); loadWeather(); setInterval(loadWeather, 600000); checkForUpdate(); setInterval(checkForUpdate, 60000);
+  updateClock(); setupDashboardSwitching(); setInterval(updateClock, 1000); renderChart({ points: [] }); loadGlucose(); setInterval(loadGlucose, 60000); setInterval(function () { renderChart(latestData || { points: [] }); }, 1000); loadWeather(); setInterval(loadWeather, 600000); checkForUpdate(); setInterval(checkForUpdate, 60000);
   var buttons = document.querySelectorAll('.period');
   for (var b = 0; b < buttons.length; b++) (function (button) { button.addEventListener('click', function () { for (var j = 0; j < buttons.length; j++) buttons[j].classList.remove('active'); button.classList.add('active'); selectedHours = Number(button.getAttribute('data-hours')); if (latestData) renderChart(latestData); }); })(buttons[b]);
 }());
