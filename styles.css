@@ -1064,3 +1064,50 @@ body { position: relative; }
   flex-direction: row !important;
   align-items: stretch !important;
 }
+
+/* Final third-screen composition: give the clock a narrower column and keep
+   its weekday row visually grouped instead of stretching it across the card. */
+.dashboard-third[data-orientation="landscape"] {
+  grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr);
+}
+.dashboard-third[data-orientation="landscape"] .clock {
+  flex-basis: 220px;
+  width: 220px;
+  height: 220px;
+}
+.dashboard-third[data-orientation="landscape"] .week {
+  width: 300px;
+  max-width: 100%;
+  gap: 0;
+}
+.dashboard-third[data-orientation="landscape"] .week span {
+  min-width: 0;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+/* The refresh time belongs to the reading side of the glucose card. */
+.glucose .glucose-copy {
+  position: relative;
+}
+.glucose .glucose-copy > .refresh-label {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 1;
+}
+.glucose .glucose-copy > .reading-row {
+  margin-top: 30px;
+}
+.glucose .unit {
+  display: none !important;
+}
+
+/* Match the narrower clock column in the no-Grid Safari fallback. */
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .clock-card {
+  width: calc(48% - 7px) !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .weather-card,
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .glucose {
+  width: calc(52% - 7px) !important;
+}
