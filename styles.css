@@ -1367,3 +1367,56 @@ body { position: relative; }
   stroke: rgba(15, 22, 32, .82);
   stroke-width: 2px;
 }
+
+/* Final polish for the third screen: keep the clock numerals clear at every
+   scale, give the plot more of the right card, and align weather facts as a
+   single typographic column. */
+.dashboard-third .clock-numbers {
+  font-size: 19px;
+}
+.dashboard-third[data-orientation="landscape"] .clock-numbers {
+  font-size: 18px;
+}
+.dashboard-third .week {
+  width: 230px;
+  max-width: 100%;
+  gap: 0;
+}
+.dashboard-third[data-orientation="landscape"] .date-copy strong {
+  font-size: 2.6rem;
+}
+.dashboard-third[data-orientation="portrait"] .date-copy strong {
+  font-size: 2.85rem;
+}
+.dashboard-third > .weather-card .weather-meta {
+  top: auto;
+  bottom: 18px;
+  left: 53%;
+  width: 230px;
+  max-width: calc(100% - 120px);
+  transform: translateX(-50%);
+  gap: 4px;
+}
+.dashboard-third > .weather-card .weather-meta > div {
+  width: 100%;
+  display: flex;
+  flex-direction: row;
+  align-items: baseline;
+  gap: 10px;
+}
+.dashboard-third > .weather-card .weather-meta small {
+  flex: 0 0 112px;
+  text-align: right;
+}
+.dashboard-third > .weather-card .weather-meta strong {
+  flex: 1 1 auto;
+  text-align: left;
+}
+.dashboard-third[data-orientation="landscape"] > .glucose .chart-wrap {
+  margin-right: 6px;
+}
+.dashboard-third[data-orientation="landscape"] > .glucose .glucose-copy {
+  flex-basis: 128px;
+  width: 128px;
+  min-width: 128px;
+}
