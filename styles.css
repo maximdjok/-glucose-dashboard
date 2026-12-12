@@ -784,3 +784,195 @@ body { position: relative; }
 .dashboard-third[data-orientation="portrait"] .temperature { font-size: 5.8rem; }
 .dashboard-third[data-orientation="portrait"] .weather-meta { margin-top: 10px; padding-top: 8px; }
 .dashboard-third[data-orientation="portrait"] .reading-row strong { font-size: 7.2rem; }
+
+/* Third dashboard v2: the clock is the anchor of the composition. On a
+   wide screen it owns the whole left half; the two information cards form a
+   quiet, readable column on the right. */
+.dashboard-third[data-orientation="landscape"] {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, .92fr);
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+}
+.dashboard-third[data-orientation="landscape"] > .clock-card,
+.dashboard-third[data-orientation="landscape"] > .weather-card,
+.dashboard-third[data-orientation="landscape"] > .glucose {
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+}
+.dashboard-third[data-orientation="landscape"] > .clock-card {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+}
+.dashboard-third[data-orientation="landscape"] > .weather-card {
+  grid-column: 2;
+  grid-row: 1;
+  padding: 14px 18px;
+}
+.dashboard-third[data-orientation="landscape"] > .glucose {
+  grid-column: 2;
+  grid-row: 2;
+  padding: 14px;
+}
+.dashboard-third[data-orientation="landscape"] .clock-content {
+  height: auto;
+  width: 100%;
+  flex: 0 0 auto;
+  gap: 10px;
+}
+.dashboard-third[data-orientation="landscape"] .clock {
+  flex: 0 0 244px;
+  width: 244px;
+  height: 244px;
+}
+.dashboard-third[data-orientation="landscape"] .date-copy {
+  width: 100%;
+  align-items: center;
+  gap: 7px;
+}
+.dashboard-third[data-orientation="landscape"] .date-copy strong {
+  font-size: 3.35rem;
+  line-height: .95;
+}
+.dashboard-third[data-orientation="landscape"] .week span {
+  padding: 4px 2px;
+  font-size: .82rem;
+}
+.dashboard-third[data-orientation="landscape"] .weather-head { min-height: 0; }
+.dashboard-third[data-orientation="landscape"] .temperature {
+  margin-top: 7px;
+  font-size: 5.2rem;
+}
+.dashboard-third[data-orientation="landscape"] .condition { font-size: .95rem; }
+.dashboard-third[data-orientation="landscape"] .weather-meta {
+  margin-top: 8px;
+  padding-top: 7px;
+  gap: 6px;
+}
+.dashboard-third[data-orientation="landscape"] .weather-meta small { font-size: .58rem; }
+.dashboard-third[data-orientation="landscape"] .weather-meta strong { font-size: 1.05rem; }
+.dashboard-third[data-orientation="landscape"] > .glucose {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+}
+.dashboard-third[data-orientation="landscape"] .glucose .chart-wrap {
+  margin-right: 12px;
+}
+.dashboard-third[data-orientation="landscape"] .glucose .glucose-copy {
+  flex: 0 0 170px;
+  width: 170px;
+  min-width: 170px;
+}
+.dashboard-third[data-orientation="landscape"] .reading-row strong {
+  font-size: 6.4rem;
+  line-height: .84;
+}
+.dashboard-third[data-orientation="landscape"] .trend {
+  flex-basis: 58px;
+  width: 58px;
+  min-width: 58px;
+  height: 58px;
+  min-height: 58px;
+}
+
+.dashboard-third[data-orientation="portrait"] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1.28fr) minmax(0, .64fr) minmax(0, .88fr);
+  gap: 10px;
+}
+.dashboard-third[data-orientation="portrait"] > .clock-card,
+.dashboard-third[data-orientation="portrait"] > .weather-card,
+.dashboard-third[data-orientation="portrait"] > .glucose {
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+}
+.dashboard-third[data-orientation="portrait"] > .clock-card {
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+}
+.dashboard-third[data-orientation="portrait"] > .weather-card {
+  grid-row: 2;
+  padding: 12px 18px;
+}
+.dashboard-third[data-orientation="portrait"] > .glucose {
+  grid-row: 3;
+  padding: 14px 18px;
+}
+.dashboard-third[data-orientation="portrait"] .clock-content {
+  height: auto;
+  width: 100%;
+  flex: 0 0 auto;
+  gap: 8px;
+}
+.dashboard-third[data-orientation="portrait"] .clock {
+  flex: 0 0 230px;
+  width: 230px;
+  height: 230px;
+}
+.dashboard-third[data-orientation="portrait"] .date-copy {
+  width: 100%;
+  align-items: center;
+  gap: 5px;
+}
+.dashboard-third[data-orientation="portrait"] .date-copy strong { font-size: 3rem; }
+.dashboard-third[data-orientation="portrait"] .week span { font-size: .72rem; padding: 3px 1px; }
+.dashboard-third[data-orientation="portrait"] .temperature { font-size: 5.2rem; }
+.dashboard-third[data-orientation="portrait"] .weather-meta { margin-top: 8px; padding-top: 7px; }
+.dashboard-third[data-orientation="portrait"] .reading-row strong { font-size: 6.8rem; }
+
+/* Keep the weather facts anchored to the card instead of letting the large
+   temperature push them below the clipped edge. */
+.dashboard-third > .weather-card { position: relative; }
+.dashboard-third > .weather-card .weather-meta {
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  bottom: 14px;
+  margin: 0;
+  padding-top: 8px;
+}
+.dashboard-third[data-orientation="landscape"] > .weather-card .weather-head {
+  position: relative;
+  height: 108px;
+}
+.dashboard-third[data-orientation="landscape"] > .weather-card .weather-head > div:first-child {
+  height: 100%;
+}
+.dashboard-third[data-orientation="landscape"] > .weather-card .temperature {
+  font-size: 4.7rem;
+  line-height: .78;
+}
+.dashboard-third[data-orientation="landscape"] > .weather-card .condition {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+}
+.dashboard-third[data-orientation="portrait"] > .weather-card .weather-head {
+  position: relative;
+  height: 92px;
+}
+.dashboard-third[data-orientation="portrait"] > .weather-card .weather-head > div:first-child {
+  height: 100%;
+}
+.dashboard-third[data-orientation="portrait"] > .weather-card .temperature {
+  font-size: 4.1rem;
+  line-height: .78;
+}
+.dashboard-third[data-orientation="portrait"] > .weather-card .condition {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+}

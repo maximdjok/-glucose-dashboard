@@ -1,6 +1,6 @@
 /* ES5-style client code for older Safari/iPad browsers. */
 (function () {
-  var APP_VERSION = '2026-12-12-thirdscreen2';
+  var APP_VERSION = '2026-12-12-thirdscreen11';
   var hourHand = document.getElementById('hourHand');
   var minuteHand = document.getElementById('minuteHand');
   var secondHand = document.getElementById('secondHand');
@@ -63,6 +63,23 @@
   function setupThirdDashboard() {
     if (!dashboardFirst || !dashboardThird || thirdReady) return;
     dashboardThird.innerHTML = dashboardFirst.innerHTML;
+    /* The third screen has its own composition: clock on the left, weather
+       above glucose on the right. Move the cloned cards out of the first
+       screen's two-card wrapper before the layout is measured. */
+    var thirdDetails = dashboardThird.querySelector('.details');
+    var thirdWeather = thirdDetails && thirdDetails.querySelector('.weather-card');
+    var thirdClock = thirdDetails && thirdDetails.querySelector('.clock-card');
+    var thirdGlucose = dashboardThird.querySelector('.glucose');
+    if (thirdDetails && thirdWeather && thirdClock) {
+      dashboardThird.removeChild(thirdDetails);
+      if (thirdGlucose) {
+        dashboardThird.insertBefore(thirdClock, thirdGlucose);
+        dashboardThird.insertBefore(thirdWeather, thirdGlucose);
+      } else {
+        dashboardThird.appendChild(thirdClock);
+        dashboardThird.appendChild(thirdWeather);
+      }
+    }
     hourHand3 = dashboardThird.querySelector('#hourHand'); minuteHand3 = dashboardThird.querySelector('#minuteHand'); secondHand3 = dashboardThird.querySelector('#secondHand'); dateLabel3 = dashboardThird.querySelector('#date');
     temperature3 = dashboardThird.querySelector('#temperature'); condition3 = dashboardThird.querySelector('#condition'); feelsLike3 = dashboardThird.querySelector('#feelsLike'); wind3 = dashboardThird.querySelector('#wind'); humidity3 = dashboardThird.querySelector('#humidity');
     thirdReady = true;
@@ -240,7 +257,7 @@
   }
   function loadGlucose() { requestJson('/api/glucose', function (err, data) { if (err || !data || !data.current) { updatedLabel.textContent = 'нет связи'; setGlucoseOffline(true); if (latestData) renderChart(latestData); return; } var direction = trendGlyph(data.current.direction), arrow = trendAngle(data.current.direction); glucoseValue.textContent = String(data.current.value); glucoseUnit.textContent = data.current.unit === 'mmol/L' ? 'ммоль/л' : 'мг/дл'; glucoseTrend.className = 'trend'; var trendArrow = document.querySelector('#glucoseTrend .trend-arrow'); if (trendArrow) trendArrow.textContent = direction; glucoseTrend.setAttribute('aria-label', direction === '→' ? 'стабильно' : 'изменение'); if (glucoseValue2) { glucoseValue2.textContent = String(data.current.value); if (glucoseText2) glucoseText2.textContent = String(data.current.value); glucoseTrend2.setAttribute('aria-label', arrow[1]); document.getElementById('trendArrow2').setAttribute('transform', 'rotate(' + arrow[0] + ',100,100)'); } setGlucoseOffline(false); latestData = data; renderChart(data); var d = moscowDate(); updatedLabel.textContent = pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()); }); }
   function loadWeather() { requestJson('/api/weather', function (err, data) { if (err || !data) return; var temp = (data.temperature > 0 ? '+' : '') + data.temperature + '°', feels = (data.feelsLike > 0 ? '+' : '') + data.feelsLike + '°', windText = data.wind + ' км/ч'; temperature.textContent = temp; condition.textContent = data.condition; feelsLike.textContent = feels; wind.textContent = windText; humidity.textContent = data.humidity + '%'; if (temperature2) { temperature2.textContent = temp; condition2.textContent = data.condition; feelsLike2.textContent = feels; wind2.textContent = windText; humidity2.textContent = data.humidity + '%'; } if (temperature3) { temperature3.textContent = temp; condition3.textContent = data.condition; feelsLike3.textContent = feels; wind3.textContent = windText; humidity3.textContent = data.humidity + '%'; } }); }
-  function switchDashboard(index) { currentDashboard = ((index % 3) + 3) % 3; var first = dashboardFirst, second = document.querySelector('.dashboard-second'), third = dashboardThird, dots = document.querySelectorAll('.dashboard-dot'); if (first) { first.style.display = currentDashboard === 0 ? (gridSupported ? 'flex' : 'block') : 'none'; first.setAttribute('aria-hidden', currentDashboard === 0 ? 'false' : 'true'); } if (second) { second.style.display = currentDashboard === 1 ? (gridSupported ? 'grid' : 'block') : 'none'; second.setAttribute('aria-hidden', currentDashboard === 1 ? 'false' : 'true'); } if (third) { third.style.display = currentDashboard === 2 ? (gridSupported ? 'flex' : 'block') : 'none'; third.setAttribute('aria-hidden', currentDashboard === 2 ? 'false' : 'true'); } for (var i = 0; i < dots.length; i++) dots[i].className = 'dashboard-dot' + (i === currentDashboard ? ' active' : ''); try { window.localStorage.setItem('dashboardIndex', String(currentDashboard)); } catch (e) {} }
+  function switchDashboard(index) { currentDashboard = ((index % 3) + 3) % 3; var first = dashboardFirst, second = document.querySelector('.dashboard-second'), third = dashboardThird, dots = document.querySelectorAll('.dashboard-dot'); if (first) { first.style.display = currentDashboard === 0 ? (gridSupported ? 'flex' : 'block') : 'none'; first.setAttribute('aria-hidden', currentDashboard === 0 ? 'false' : 'true'); } if (second) { second.style.display = currentDashboard === 1 ? (gridSupported ? 'grid' : 'block') : 'none'; second.setAttribute('aria-hidden', currentDashboard === 1 ? 'false' : 'true'); } if (third) { third.style.display = currentDashboard === 2 ? (gridSupported ? 'grid' : 'block') : 'none'; third.setAttribute('aria-hidden', currentDashboard === 2 ? 'false' : 'true'); } for (var i = 0; i < dots.length; i++) dots[i].className = 'dashboard-dot' + (i === currentDashboard ? ' active' : ''); try { window.localStorage.setItem('dashboardIndex', String(currentDashboard)); } catch (e) {} }
   function setupDashboardSwitching() { var dots = document.querySelectorAll('.dashboard-dot'), i; for (i = 0; i < dots.length; i++) (function (dot) { dot.addEventListener('click', function () { switchDashboard(Number(dot.getAttribute('data-dashboard'))); }); })(dots[i]); document.addEventListener('keydown', function (e) { if (e.keyCode === 37 || e.keyCode === 39) switchDashboard(currentDashboard + (e.keyCode === 39 ? 1 : -1)); }); var startX = null; document.addEventListener('touchstart', function (e) { if (e.touches && e.touches.length) startX = e.touches[0].clientX; }, false); document.addEventListener('touchend', function (e) { if (startX === null || !e.changedTouches || !e.changedTouches.length) return; var dx = e.changedTouches[0].clientX - startX; startX = null; if (Math.abs(dx) > 45) switchDashboard(currentDashboard + (dx < 0 ? 1 : -1)); }, false); var saved = null; try { saved = Number(window.localStorage.getItem('dashboardIndex')); } catch (e) {} /* Keep the old Safari fallback on the first dashboard. */ switchDashboard(oldIosSafari || isNaN(saved) ? 0 : saved); }
   fitViewport(); setupWakeLock();
   window.addEventListener('resize', fitViewport);
