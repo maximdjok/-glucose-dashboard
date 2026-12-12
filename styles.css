@@ -63,6 +63,13 @@ h1 { margin: 0; font-size: clamp(1.7rem, 4vw, 2.7rem); letter-spacing: -.04em; }
 .chart .reading-dot.good { fill: #78a982; }
 .chart .reading-dot.low { fill: #d95757; }
 .chart .reading-dot.high { fill: #d6ad4d; }
+.trend-arrow { display: inline; }
+.trend-stop { display: none; width: 52px; height: 52px; align-items: center; justify-content: center; background: #7d3439; color: rgba(255,255,255,.82); border: 3px solid rgba(255,255,255,.72); border-radius: 10px; font-size: 10px; letter-spacing: .04em; }
+.trend-stop::after { content: ''; }
+.trend.offline { background: rgba(93,39,45,.62); color: rgba(255,255,255,.72); }
+.trend.offline .trend-arrow { display: none; }
+.trend.offline .trend-stop { display: flex; }
+.offline-reading { color: #8d98a5 !important; }
 .chart .area { fill: url(#area); }
 .times { position: relative; display: block; height: 18px; color: var(--muted); font-size: .75rem; }
 .times span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
@@ -572,7 +579,13 @@ body { position: relative; }
 .trend-dial-core { fill: #000; stroke: rgba(35,45,56,.95); stroke-width: 3; }
 .trend-dial-arrow { fill: #f4f4f5; stroke: #0a0d12; stroke-width: 5; stroke-linejoin: round; opacity: 1; visibility: visible; }
 .trend-dial-arrow-inner { fill: #fff; stroke: none; }
+.trend-stop2 { display: none; fill: #71343a; stroke: rgba(255,255,255,.62); stroke-width: 4; stroke-linejoin: round; opacity: .78; }
+.trend-stop2 text { fill: rgba(255,255,255,.84); stroke: none; font-family: Arial, Helvetica, sans-serif; font-size: 18px; font-weight: 700; letter-spacing: 1px; }
+.second-glucose.offline .trend-dial-arrow { display: none; }
+.second-glucose.offline .trend-stop2 { display: block; }
 .trend-dial-value { fill: #f3f5f6; font-family: Arial, Helvetica, sans-serif; font-size: 58px; font-weight: 700; letter-spacing: -2px; paint-order: stroke; stroke: rgba(0,0,0,.2); stroke-width: 1px; }
+.trend-dial-value.offline-reading { fill: #8d98a5; }
+.second-reading strong.offline-reading { color: #8d98a5 !important; }
 .second-reading { display: none !important; }
 .second-glucose .unit { margin-top: 10px; color: #aab4c3; font-size: clamp(1rem, 2vw, 1.35rem); }
 .second-weather-main { display: flex; flex-direction: column; margin-top: 14px; }

@@ -90,7 +90,7 @@
         <div id="chartTimes" class="times"><span>—</span><span>—</span><span>—</span><span>—</span></div>
       </div>
       <div class="glucose-copy">
-        <div class="reading-row"><strong id="glucoseValue">112</strong><div class="trend" id="glucoseTrend" aria-label="стабильно">→</div></div>
+        <div class="reading-row"><strong id="glucoseValue">??</strong><div class="trend offline" id="glucoseTrend" aria-label="нет связи"><span class="trend-arrow" aria-hidden="true">→</span><span class="trend-stop" aria-hidden="true">STOP</span></div></div>
         <div class="unit" id="glucoseUnit">мг/дл</div>
       </div>
     </section>
@@ -115,17 +115,18 @@
       </div>
       <div class="second-date" id="date2">—</div>
     </section>
-    <section class="second-glucose card">
-      <div class="second-trend-dial" id="glucoseTrend2" role="img" aria-label="Стабильная тенденция">
+    <section class="second-glucose card offline">
+      <div class="second-trend-dial" id="glucoseTrend2" role="img" aria-label="нет связи">
         <svg viewBox="0 0 200 200" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
           <circle class="trend-dial-glow" cx="100" cy="100" r="78"/>
           <circle class="trend-dial-ring" cx="100" cy="100" r="76"/>
           <circle class="trend-dial-core" cx="100" cy="100" r="70"/>
           <g id="trendArrow2" class="trend-dial-arrow"><path d="M100 8 L84 43 L116 43 Z"/><path class="trend-dial-arrow-inner" d="M100 19 L91 39 L109 39 Z"/></g>
-          <text id="glucoseText2" class="trend-dial-value" x="100" y="104" text-anchor="middle" dominant-baseline="middle">—</text>
+          <g id="trendStop2" class="trend-stop2" aria-hidden="true"><polygon points="78,34 122,34 166,78 166,122 122,166 78,166 34,122 34,78"/><text x="100" y="108" text-anchor="middle">STOP</text></g>
+          <text id="glucoseText2" class="trend-dial-value offline-reading" x="100" y="104" text-anchor="middle" dominant-baseline="middle">??</text>
         </svg>
       </div>
-      <div class="second-reading" aria-hidden="true"><strong id="glucoseValue2">—</strong></div>
+      <div class="second-reading" aria-hidden="true"><strong id="glucoseValue2" class="offline-reading">??</strong></div>
     </section>
     <section class="second-weather card">
       <div class="second-widget-label">ПОГОДА · МОСКВА</div>
