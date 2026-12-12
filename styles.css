@@ -1420,3 +1420,42 @@ body { position: relative; }
   width: 128px;
   min-width: 128px;
 }
+
+/* Design audit pass: preserve the existing visual language while enforcing
+   a clear spacing rhythm, stable numeric alignment, and safe text bounds. */
+.dashboard .temperature {
+  letter-spacing: .015em;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.dashboard .weather-meta strong,
+.dashboard .reading-row strong {
+  font-variant-numeric: tabular-nums;
+}
+.dashboard-third > .weather-card .temperature {
+  letter-spacing: .02em;
+  line-height: .82;
+}
+.dashboard-third > .weather-card .weather-meta {
+  width: 246px;
+  max-width: calc(100% - 112px);
+  gap: 7px;
+}
+.dashboard-third > .weather-card .weather-meta > div {
+  gap: 16px;
+  min-width: 0;
+}
+.dashboard-third > .weather-card .weather-meta small {
+  flex-basis: 122px;
+  min-width: 0;
+}
+.dashboard-third > .weather-card .weather-meta strong {
+  min-width: 0;
+}
+.dashboard-third > .glucose .glucose-copy {
+  padding-right: 8px;
+  min-width: 0;
+}
+.dashboard-third > .glucose .reading-row strong {
+  white-space: nowrap;
+}
