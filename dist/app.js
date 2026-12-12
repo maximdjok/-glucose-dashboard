@@ -1,6 +1,6 @@
 /* ES5-style client code for older Safari/iPad browsers. */
 (function () {
-  var APP_VERSION = '2026-12-12-thirdscreen14';
+  var APP_VERSION = '2026-12-12-thirdscreen15';
   var hourHand = document.getElementById('hourHand');
   var minuteHand = document.getElementById('minuteHand');
   var secondHand = document.getElementById('secondHand');
@@ -184,9 +184,11 @@
     for (i = 0; i < points.length; i++) { dataMin = Math.min(dataMin, points[i].value); dataMax = Math.max(dataMax, points[i].value); }
     dataMin = Math.min(dataMin, 80); dataMax = Math.max(dataMax, 130);
     var padding = Math.max(10, (dataMax - dataMin) * .10);
-    var min = Math.floor((dataMin - padding) / 10) * 10;
-    var max = Math.ceil((dataMax + padding) / 10) * 10;
-    if (max - min < 80) { var center = (max + min) / 2; min = Math.floor((center - 40) / 10) * 10; max = min + 80; }
+    // Keep the normal target range visible, but expand the scale to fit
+    // every received value instead of clipping readings above/below it.
+    var min = dataMin < 80 ? Math.floor((dataMin - padding) / 10) * 10 : 80;
+    var max = dataMax > 130 ? Math.ceil((dataMax + padding) / 10) * 10 : 130;
+    if (max <= min) max = min + 10;
     function x(t) { return Math.max(0, Math.min(width, ((t - start) / (end - start)) * width)); }
     function y(v) { return Math.max(8, Math.min(height - 8, height - ((v - min) / (max - min)) * height)); }
     var path = '';
@@ -194,6 +196,10 @@
     chartArea.setAttribute('d', path ? path + ' L ' + width + ' ' + height + ' L 0 ' + height + ' Z' : '');
     var upperY = y(130), lowerY = y(80);
     if (targetBand) { targetBand.setAttribute('y', upperY.toFixed(1)); targetBand.setAttribute('height', Math.max(0, lowerY - upperY).toFixed(1)); }
+    var highZone = document.querySelector('#high-zone rect'), goodZone = document.querySelector('#good-zone rect'), lowZone = document.querySelector('#low-zone rect');
+    if (highZone) { highZone.setAttribute('y', '0'); highZone.setAttribute('height', Math.max(0, upperY).toFixed(1)); }
+    if (goodZone) { goodZone.setAttribute('y', upperY.toFixed(1)); goodZone.setAttribute('height', Math.max(0, lowerY - upperY).toFixed(1)); }
+    if (lowZone) { lowZone.setAttribute('y', lowerY.toFixed(1)); lowZone.setAttribute('height', Math.max(0, height - lowerY).toFixed(1)); }
     var lineIds = ['glucoseLineHigh', 'glucoseLineGood', 'glucoseLineLow'];
     for (i = 0; i < lineIds.length; i++) document.getElementById(lineIds[i]).setAttribute('d', path);
     currentPoint.style.display = points.length ? '' : 'none';
@@ -208,6 +214,16 @@
     }
     glucoseDots.innerHTML = dots;
     var chartSvg = document.querySelector('.chart');
+    var chartGrid = chartSvg ? chartSvg.querySelector('#chartGrid') : null;
+    if (chartGrid) {
+      var gridMarkup = '';
+      for (var tick = Math.ceil(min / 10) * 10; tick <= max; tick += 10) {
+        var gridY = y(tick);
+        gridMarkup += '<line class="grid-line" x1="0" x2="' + width + '" y1="' + gridY.toFixed(1) + '" y2="' + gridY.toFixed(1) + '"></line>';
+        gridMarkup += '<text class="grid-label" x="4" y="' + (gridY + 4).toFixed(1) + '">' + tick + '</text>';
+      }
+      chartGrid.innerHTML = gridMarkup;
+    }
     if (chartSvg && topRangeLabel && bottomRangeLabel) {
       var chartTop = chartSvg.offsetTop, chartHeight = chartSvg.offsetHeight;
       topRangeLabel.style.top = Math.round(chartTop + (upperY / height) * chartHeight - 6) + 'px';

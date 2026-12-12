@@ -1296,3 +1296,74 @@ body { position: relative; }
 .old-ios-safari .dashboard-third[data-orientation="landscape"] > .glucose .chart {
   height: 200px;
 }
+
+/* Final composition pass: anchor the clock and its calendar to the card
+   edges, keep weather facts in a calm central column, and remove the
+   decorative wake-lock control from the dashboard surface. */
+#wakeLockButton {
+  display: none !important;
+}
+.dashboard-third > .clock-card {
+  justify-content: stretch;
+}
+.dashboard-third > .clock-card .clock-content {
+  height: 100%;
+  flex: 1 1 auto;
+  justify-content: space-between;
+  gap: 0;
+}
+.dashboard-third > .clock-card .date-copy {
+  margin-top: auto;
+}
+@media (orientation: portrait) {
+  .dashboard-third[data-orientation="portrait"] > .clock-card .clock {
+    flex-basis: 200px;
+    width: 200px;
+    height: 200px;
+  }
+}
+.dashboard-third > .weather-card .weather-meta {
+  position: absolute;
+  top: 50%;
+  left: 52%;
+  right: auto;
+  bottom: auto;
+  width: max-content;
+  margin: 0;
+  padding: 0;
+  border-top: 0;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+.dashboard-third > .weather-card .weather-meta > div {
+  display: flex;
+  flex-direction: row;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+}
+
+/* The labels live inside the plot so they stay attached to their grid lines
+   when the chart is resized or its value range expands. */
+.dashboard .range-label {
+  display: none;
+}
+.dashboard .chart-grid {
+  pointer-events: none;
+}
+.dashboard .chart .grid-line {
+  stroke: rgba(235, 242, 248, .11);
+  stroke-width: 1;
+  stroke-dasharray: 2 7;
+}
+.dashboard .chart .grid-label {
+  fill: #8e9aaa;
+  font: 10px Arial, Helvetica, sans-serif;
+  text-anchor: start;
+  paint-order: stroke;
+  stroke: rgba(15, 22, 32, .82);
+  stroke-width: 2px;
+}
