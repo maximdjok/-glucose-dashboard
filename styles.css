@@ -651,3 +651,136 @@ body { position: relative; }
 }
 .old-ios-safari .dashboard-second { display: none !important; }
 .old-ios-safari .dashboard-dots { position: static !important; margin: 0 auto 12px; transform: none !important; -webkit-transform: none !important; }
+
+/* Third dashboard: a larger-reading composition that keeps the original visual
+   language while giving the clock and the key readings their own space. */
+.dashboard-third {
+  gap: 14px;
+  padding: 14px;
+}
+.dashboard-third > .details {
+  flex: 0 0 52%;
+  display: flex;
+  flex-direction: row;
+  gap: 14px;
+  min-height: 0;
+  margin: 0;
+}
+.dashboard-third > .details > .card,
+.dashboard-third > .details > .card + .card {
+  min-height: 0;
+  height: auto;
+  margin: 0;
+  padding: 20px;
+  overflow: hidden;
+}
+.dashboard-third > .details > .weather-card { flex: 0 0 40%; }
+.dashboard-third > .details > .clock-card { flex: 1 1 auto; }
+.dashboard-third .clock-content {
+  height: 100%;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+}
+.dashboard-third .clock {
+  flex: 0 0 180px;
+  width: 180px;
+  height: 180px;
+}
+.dashboard-third .clock-numbers { font-size: 22px; }
+.dashboard-third .date-copy {
+  width: 100%;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+}
+.dashboard-third .date-copy strong {
+  font-size: 4.1rem;
+  line-height: .95;
+  white-space: nowrap;
+}
+.dashboard-third .week { width: 100%; }
+.dashboard-third .week span { font-size: .9rem; padding: 5px 2px; }
+.dashboard-third .temperature {
+  margin-top: 12px;
+  font-size: 5.4rem;
+}
+.dashboard-third .condition { font-size: 1.05rem; }
+.dashboard-third .weather-meta {
+  gap: 7px;
+  margin-top: 14px;
+  padding-top: 11px;
+}
+.dashboard-third .weather-meta small { font-size: .67rem; }
+.dashboard-third .weather-meta strong { font-size: 1.25rem; }
+.dashboard-third > .glucose {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: 18px;
+}
+.dashboard-third .glucose .glucose-copy {
+  flex-basis: 210px;
+  width: 210px;
+  min-width: 210px;
+}
+.dashboard-third .reading-row strong {
+  font-size: 6rem;
+  line-height: .84;
+}
+.dashboard-third .trend {
+  flex-basis: 64px;
+  width: 64px;
+  min-width: 64px;
+  height: 64px;
+  min-height: 64px;
+}
+
+.dashboard-third[data-orientation="landscape"] > .details {
+  flex-basis: 52%;
+}
+.dashboard-third[data-orientation="landscape"] .clock {
+  flex-basis: 178px;
+  width: 178px;
+  height: 178px;
+}
+.dashboard-third[data-orientation="landscape"] .date-copy strong { font-size: 3.3rem; }
+.dashboard-third[data-orientation="landscape"] .temperature { font-size: 4.9rem; }
+.dashboard-third[data-orientation="landscape"] .weather-meta { margin-top: 8px; padding-top: 7px; }
+.dashboard-third[data-orientation="landscape"] .weather-meta small { font-size: .59rem; }
+.dashboard-third[data-orientation="landscape"] .weather-meta strong { font-size: 1.05rem; }
+.dashboard-third[data-orientation="landscape"] .glucose .glucose-copy {
+  flex-basis: 204px;
+  width: 204px;
+  min-width: 204px;
+}
+.dashboard-third[data-orientation="landscape"] .reading-row strong { font-size: 5.4rem; }
+.dashboard-third[data-orientation="landscape"] .trend {
+  flex-basis: 58px;
+  width: 58px;
+  min-width: 58px;
+  height: 58px;
+  min-height: 58px;
+}
+
+.dashboard-third[data-orientation="portrait"] > .details {
+  flex-basis: 56%;
+  flex-direction: column;
+  gap: 10px;
+}
+.dashboard-third[data-orientation="portrait"] > .details > .weather-card {
+  flex: 0 0 36%;
+}
+.dashboard-third[data-orientation="portrait"] > .details > .clock-card {
+  flex: 1 1 auto;
+}
+.dashboard-third[data-orientation="portrait"] .clock {
+  flex-basis: 244px;
+  width: 244px;
+  height: 244px;
+}
+.dashboard-third[data-orientation="portrait"] .date-copy strong { font-size: 3.8rem; }
+.dashboard-third[data-orientation="portrait"] .temperature { font-size: 5.8rem; }
+.dashboard-third[data-orientation="portrait"] .weather-meta { margin-top: 10px; padding-top: 8px; }
+.dashboard-third[data-orientation="portrait"] .reading-row strong { font-size: 7.2rem; }
