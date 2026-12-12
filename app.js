@@ -1,6 +1,6 @@
 /* ES5-style client code for older Safari/iPad browsers. */
 (function () {
-  var APP_VERSION = '2026-12-12-thirdscreen17';
+  var APP_VERSION = '2026-12-12-thirdscreen18';
   var hourHand = document.getElementById('hourHand');
   var minuteHand = document.getElementById('minuteHand');
   var secondHand = document.getElementById('secondHand');
@@ -47,16 +47,35 @@
   var userAgent = navigator.userAgent || '';
   /* iOS 9 Safari can preserve an unknown display value in CSSStyleDeclaration
      even though it cannot render that layout. Never select Grid on that engine. */
-  var oldIosSafari = /(?:iPad|iPhone).*OS (?:7|8|9)_/i.test(userAgent) &&
+  var oldIosSafari = /(?:iPad|iPhone).*?(?:OS|CPU OS) (?:7|8|9|10)_/i.test(userAgent) &&
     /Safari/i.test(userAgent) && !/CriOS|FxiOS|EdgiOS/i.test(userAgent);
-  if (oldIosSafari) document.documentElement.className += ' old-ios-safari';
   var gridSupported = false;
   (function () {
     if (oldIosSafari) return;
+    /* A style setter alone is not enough on old Safari: it can report
+       display:grid while laying the children out as a normal block. Verify
+       the actual two-column geometry before selecting the modern composition. */
     var probe = document.createElement('div');
+    var first = document.createElement('i');
+    var second = document.createElement('i');
+    probe.style.position = 'absolute';
+    probe.style.left = '-10000px';
+    probe.style.top = '-10000px';
+    probe.style.width = '20px';
+    probe.style.height = '10px';
     probe.style.display = 'grid';
-    gridSupported = probe.style.display === 'grid';
+    probe.style.gridTemplateColumns = '10px 10px';
+    first.style.display = 'block'; first.style.width = '10px'; first.style.height = '10px';
+    second.style.display = 'block'; second.style.width = '10px'; second.style.height = '10px';
+    probe.appendChild(first); probe.appendChild(second); document.body.appendChild(probe);
+    var a = first.getBoundingClientRect(), b = second.getBoundingClientRect();
+    gridSupported = Math.abs(b.left - a.left) > 5 && Math.abs(b.top - a.top) < 5;
+    document.body.removeChild(probe);
   }());
+  /* Reuse the tested block-flow recovery path for any browser that cannot
+     actually lay out Grid, including iPad Safari versions with partial Grid
+     parsing. This keeps the modern iPhone composition untouched. */
+  if (!gridSupported) document.documentElement.className += ' old-ios-safari';
   var selectedHours = 3;
   var latestData = null;
 
