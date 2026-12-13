@@ -1,6 +1,6 @@
 /* ES5-style client code for older Safari/iPad browsers. */
 (function () {
-  var APP_VERSION = '2026-12-12-thirdscreen26';
+  var APP_VERSION = '2026-12-13-thirdscreen27';
   var hourHand = document.getElementById('hourHand');
   var minuteHand = document.getElementById('minuteHand');
   var secondHand = document.getElementById('secondHand');
@@ -216,8 +216,11 @@
     var padding = Math.max(10, (dataMax - dataMin) * .10);
     // Keep the normal target range visible, but expand the scale to fit
     // every received value instead of clipping readings above/below it.
-    var min = dataMin < 80 ? Math.floor((dataMin - padding) / 10) * 10 : 80;
-    var max = dataMax > 130 ? Math.ceil((dataMax + padding) / 10) * 10 : 130;
+    /* Keep the y-axis on a predictable 20-unit rhythm. The target range still
+       remains 80–130, while the outer scale expands in 20-unit increments for
+       values outside it (including very low or high readings). */
+    var min = dataMin < 80 ? Math.floor((dataMin - padding) / 20) * 20 : 80;
+    var max = dataMax > 130 ? Math.ceil((dataMax + padding) / 20) * 20 : 140;
     if (max <= min) max = min + 10;
     function x(t) { return Math.max(0, Math.min(width, ((t - start) / (end - start)) * width)); }
     function y(v) { return Math.max(8, Math.min(height - 8, height - ((v - min) / (max - min)) * height)); }
@@ -247,12 +250,15 @@
     var chartGrid = chartSvg ? chartSvg.querySelector('#chartGrid') : null;
     if (chartGrid) {
       var gridMarkup = '';
-      for (var tick = Math.ceil(min / 10) * 10; tick <= max; tick += 10) {
+      var axisMarkup = '';
+      for (var tick = Math.ceil(min / 20) * 20; tick <= max; tick += 20) {
         var gridY = y(tick);
         gridMarkup += '<line class="grid-line" x1="0" x2="' + width + '" y1="' + gridY.toFixed(1) + '" y2="' + gridY.toFixed(1) + '"></line>';
-        gridMarkup += '<text class="grid-label" x="4" y="' + (gridY + 4).toFixed(1) + '">' + tick + '</text>';
+        axisMarkup += '<span style="top:' + ((gridY / height) * 100).toFixed(3) + '%">' + tick + '</span>';
       }
       chartGrid.innerHTML = gridMarkup;
+      var chartAxes = document.querySelectorAll('.chart-y-axis');
+      for (var axisIndex = 0; axisIndex < chartAxes.length; axisIndex++) chartAxes[axisIndex].innerHTML = axisMarkup;
     }
     if (chartSvg && topRangeLabel && bottomRangeLabel) {
       var chartTop = chartSvg.offsetTop, chartHeight = chartSvg.offsetHeight;

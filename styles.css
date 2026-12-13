@@ -1852,3 +1852,139 @@ body { position: relative; }
 .old-ios-safari .dashboard-third[data-orientation="landscape"] > .glucose .chart {
   height: 180px !important;
 }
+
+/* Dashboard 3 revision: let the clock own the full upper-left column again,
+   move the y-axis labels outside the plot, and keep the live trend beside the
+   reading instead of stacking it underneath. */
+.chart-plot {
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  min-width: 0;
+}
+.chart-y-axis {
+  position: relative;
+  flex: 0 0 42px;
+  width: 42px;
+  min-height: 0;
+  color: #a4afbd;
+  font: 700 .88rem/1 Arial, Helvetica, sans-serif;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.chart-y-axis span {
+  position: absolute;
+  left: 0;
+  right: 7px;
+  transform: translateY(-50%);
+  white-space: nowrap;
+}
+.chart-plot > .chart {
+  flex: 1 1 auto;
+  width: auto !important;
+  min-width: 0;
+}
+.dashboard .glucose .chart-wrap {
+  padding-left: 0 !important;
+}
+.dashboard .times {
+  margin-left: 42px;
+}
+.dashboard .chart .grid-label {
+  display: none;
+}
+.dashboard-third .chart-y-axis {
+  flex-basis: 48px;
+  width: 48px;
+  font-size: 1rem;
+}
+.dashboard-third .chart-y-axis span {
+  right: 8px;
+}
+
+.dashboard-third[data-orientation="landscape"] > .clock-card {
+  grid-row: 1 / span 2 !important;
+}
+.dashboard-third[data-orientation="landscape"] > .clock-card .clock {
+  flex-basis: 250px !important;
+  width: 250px !important;
+  height: 250px !important;
+}
+.dashboard-third[data-orientation="landscape"] > .glucose .glucose-copy {
+  flex-basis: 194px;
+  width: 194px;
+  min-width: 194px;
+}
+.dashboard-third[data-orientation="landscape"] > .glucose .reading-row {
+  flex-direction: row !important;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.dashboard-third[data-orientation="landscape"] > .glucose .trend,
+.dashboard-third[data-orientation="landscape"] > .glucose .trend.offline {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 0;
+  height: auto;
+  min-height: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 0;
+  color: #78a982;
+  font-size: 2.5rem;
+  line-height: .8;
+}
+.dashboard-third[data-orientation="landscape"] > .glucose .trend-arrow {
+  color: #78a982;
+  text-shadow: 0 0 9px rgba(120,169,130,.22);
+}
+
+/* Keep the same sizing relationship in the old iPad block-flow fallback. */
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .clock-card {
+  height: calc(56% - 7px) !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .clock-card .clock {
+  flex-basis: 300px !important;
+  width: 300px !important;
+  height: 300px !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] .chart-y-axis {
+  flex-basis: 50px;
+  width: 50px;
+  font-size: 1.12rem;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .glucose .glucose-copy {
+  flex-basis: 194px;
+  width: 194px;
+  min-width: 194px;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .glucose .reading-row {
+  flex-direction: row !important;
+  gap: 8px !important;
+  margin-top: 0 !important;
+  transform: translateY(-10px);
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .glucose .trend,
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .glucose .trend.offline {
+  width: auto !important;
+  min-width: 0 !important;
+  height: auto !important;
+  min-height: 0 !important;
+  background: transparent !important;
+  color: #78a982 !important;
+  font-size: 3.25rem !important;
+  line-height: .72 !important;
+}
+
+/* Give the restored 250px clock enough vertical room without taking the
+   calendar or the full-width glucose card out of the viewport. */
+.dashboard-third[data-orientation="landscape"] {
+  grid-template-rows: minmax(0, 1.35fr) minmax(0, .58fr) minmax(0, 1.17fr) !important;
+}
+.dashboard-third[data-orientation="landscape"] > .glucose {
+  padding: 10px 14px !important;
+}
+.dashboard-third[data-orientation="landscape"] > .glucose .chart {
+  height: 120px !important;
+}

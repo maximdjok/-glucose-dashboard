@@ -1,4 +1,4 @@
-const APP_VERSION = '2026-12-12-thirdscreen26';
+const APP_VERSION = '2026-12-13-thirdscreen27';
 
 export default {
   async fetch(request, env) {

@@ -13,7 +13,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=monitor1">
   <link rel="manifest" href="manifest.webmanifest?v=monitor1">
   <link rel="stylesheet" href="legacy.css">
-  <link rel="stylesheet" href="styles.css?v=thirdscreen26">
+  <link rel="stylesheet" href="styles.css?v=thirdscreen27">
 </head>
 <body>
   <main class="dashboard">
@@ -72,7 +72,9 @@
         <div class="chart-title"><div class="periods" role="group" aria-label="Период графика"><button class="period active" data-hours="3">3</button><button class="period" data-hours="6">6</button><button class="period" data-hours="12">12</button><button class="period" data-hours="24">24</button></div></div>
         <div class="range-label top">130</div>
         <div class="range-label bottom">80</div>
-        <svg class="chart" viewBox="0 0 560 220" preserveAspectRatio="none" role="img" aria-label="График глюкозы за выбранный период">
+        <div class="chart-plot">
+          <div class="chart-y-axis" aria-hidden="true"></div>
+          <svg class="chart" viewBox="0 0 560 220" preserveAspectRatio="none" role="img" aria-label="График глюкозы за выбранный период">
           <defs>
             <linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#78a982" stop-opacity=".20"/><stop offset="1" stop-color="#78a982" stop-opacity="0"/></linearGradient>
             <clipPath id="high-zone"><rect width="560" height="85"/></clipPath>
@@ -87,7 +89,8 @@
           <g id="chartGrid" class="chart-grid" aria-hidden="true"></g>
           <g id="glucoseDots" aria-label="Отдельные показания глюкозы"></g>
           <circle id="currentPoint" class="current-point" cx="560" cy="98" r="8"/>
-        </svg>
+          </svg>
+        </div>
         <div id="chartTimes" class="times"><span>—</span><span>—</span><span>—</span><span>—</span></div>
       </div>
       <div class="glucose-copy">
@@ -138,6 +141,6 @@
   <main class="dashboard dashboard-third" aria-label="Третий дешборд" aria-hidden="true"></main>
   <button id="wakeLockButton" class="wake-lock-button" type="button" aria-label="Не выключать экран" title="Не выключать экран" hidden>☀</button>
   <nav class="dashboard-dots" aria-label="Переключение дешбордов"><button class="dashboard-dot active" data-dashboard="0" aria-label="Дешборд 1"></button><button class="dashboard-dot" data-dashboard="1" aria-label="Дешборд 2"></button><button class="dashboard-dot" data-dashboard="2" aria-label="Дешборд 3"></button></nav>
-  <script src="app.js?v=thirdscreen26"></script>
+  <script src="app.js?v=thirdscreen27"></script>
 </body>
 </html>
