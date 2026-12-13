@@ -1,6 +1,6 @@
 /* ES5-style client code for older Safari/iPad browsers. */
 (function () {
-  var APP_VERSION = '2026-12-12-thirdscreen23';
+  var APP_VERSION = '2026-12-12-thirdscreen26';
   var hourHand = document.getElementById('hourHand');
   var minuteHand = document.getElementById('minuteHand');
   var secondHand = document.getElementById('secondHand');
@@ -82,21 +82,32 @@
   function setupThirdDashboard() {
     if (!dashboardFirst || !dashboardThird || thirdReady) return;
     dashboardThird.innerHTML = dashboardFirst.innerHTML;
-    /* The third screen has its own composition: clock on the left, weather
-       above glucose on the right. Move the cloned cards out of the first
-       screen's two-card wrapper before the layout is measured. */
+    /* The third screen has its own composition: clock and weather share the
+       top row, the calendar gets its own card, and glucose spans the bottom.
+       Move the cloned cards out of the first screen's wrapper before layout. */
     var thirdDetails = dashboardThird.querySelector('.details');
     var thirdWeather = thirdDetails && thirdDetails.querySelector('.weather-card');
     var thirdClock = thirdDetails && thirdDetails.querySelector('.clock-card');
+    var thirdDateCopy = thirdClock && thirdClock.querySelector('.date-copy');
+    var thirdDateCard = null;
+    if (thirdDateCopy) {
+      thirdDateCard = document.createElement('article');
+      thirdDateCard.className = 'card date-card';
+      thirdDateCard.setAttribute('aria-label', 'Дата и день недели');
+      thirdDateCopy.parentNode.removeChild(thirdDateCopy);
+      thirdDateCard.appendChild(thirdDateCopy);
+    }
     var thirdGlucose = dashboardThird.querySelector('.glucose');
     if (thirdDetails && thirdWeather && thirdClock) {
       dashboardThird.removeChild(thirdDetails);
       if (thirdGlucose) {
         dashboardThird.insertBefore(thirdClock, thirdGlucose);
         dashboardThird.insertBefore(thirdWeather, thirdGlucose);
+        if (thirdDateCard) dashboardThird.insertBefore(thirdDateCard, thirdGlucose);
       } else {
         dashboardThird.appendChild(thirdClock);
         dashboardThird.appendChild(thirdWeather);
+        if (thirdDateCard) dashboardThird.appendChild(thirdDateCard);
       }
     }
     hourHand3 = dashboardThird.querySelector('#hourHand'); minuteHand3 = dashboardThird.querySelector('#minuteHand'); secondHand3 = dashboardThird.querySelector('#secondHand'); dateLabel3 = dashboardThird.querySelector('#date');

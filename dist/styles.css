@@ -1646,3 +1646,209 @@ body { position: relative; }
 .old-ios-safari .dashboard-third[data-orientation="landscape"] > .glucose .trend.offline .trend-arrow {
   display: none !important;
 }
+
+/* Dashboard 3 composition v4: the calendar is its own card between weather
+   and glucose.  The clock and weather share the top row; glucose owns the
+   full-width row beneath all three upper elements. */
+.dashboard-third[data-orientation="landscape"] {
+  grid-template-columns: minmax(0, .96fr) minmax(0, 1.04fr) !important;
+  grid-template-rows: minmax(0, 1.2fr) minmax(0, .55fr) minmax(0, 1.35fr) !important;
+  gap: 12px !important;
+}
+.dashboard-third[data-orientation="landscape"] > .clock-card {
+  grid-column: 1 !important;
+  grid-row: 1 !important;
+  padding: 12px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+.dashboard-third[data-orientation="landscape"] > .weather-card {
+  grid-column: 2 !important;
+  grid-row: 1 !important;
+  padding: 14px 18px !important;
+}
+.dashboard-third[data-orientation="landscape"] > .date-card {
+  grid-column: 2 !important;
+  grid-row: 2 !important;
+  min-width: 0;
+  min-height: 0;
+  margin: 0 !important;
+  padding: 8px 18px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  overflow: hidden;
+}
+.dashboard-third[data-orientation="landscape"] > .glucose {
+  grid-column: 1 / span 2 !important;
+  grid-row: 3 !important;
+  min-width: 0;
+  min-height: 0;
+  margin: 0 !important;
+  padding: 14px !important;
+}
+.dashboard-third[data-orientation="landscape"] > .clock-card .clock-content {
+  height: 100% !important;
+  width: 100% !important;
+  flex: 1 1 auto !important;
+  justify-content: center !important;
+  align-items: center !important;
+}
+.dashboard-third[data-orientation="landscape"] > .clock-card .clock {
+  flex-basis: 140px !important;
+  width: 140px !important;
+  height: 140px !important;
+  margin: 0 !important;
+}
+.dashboard-third[data-orientation="landscape"] > .weather-card .weather-head {
+  height: 100% !important;
+  align-items: center !important;
+}
+.dashboard-third[data-orientation="landscape"] > .weather-card .weather-head > div:first-child {
+  height: auto !important;
+}
+.dashboard-third[data-orientation="landscape"] > .weather-card .weather-meta {
+  top: 50% !important;
+  bottom: auto !important;
+  transform: translate(-50%, -50%) !important;
+}
+.dashboard-third[data-orientation="landscape"] > .date-card .date-copy {
+  width: 100% !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 0 !important;
+  margin: 0 !important;
+}
+.dashboard-third[data-orientation="landscape"] > .date-card .date-copy strong {
+  margin: 0 0 8px !important;
+  font-size: 2rem !important;
+  line-height: .9 !important;
+}
+.dashboard-third[data-orientation="landscape"] > .date-card .week {
+  width: 280px !important;
+  max-width: 100%;
+}
+.dashboard-third[data-orientation="landscape"] > .date-card .week span {
+  padding: 3px 1px !important;
+  font-size: .72rem !important;
+}
+.dashboard-third[data-orientation="landscape"] > .glucose .chart {
+  height: 132px !important;
+}
+
+/* The portrait version uses the same hierarchy as a single column. */
+.dashboard-third[data-orientation="portrait"] {
+  grid-template-columns: minmax(0, 1fr) !important;
+  grid-template-rows: minmax(0, 1.3fr) minmax(0, .5fr) minmax(0, .34fr) minmax(0, 1fr) !important;
+  gap: 10px !important;
+}
+.dashboard-third[data-orientation="portrait"] > .clock-card { grid-column: 1 !important; grid-row: 1 !important; }
+.dashboard-third[data-orientation="portrait"] > .weather-card { grid-column: 1 !important; grid-row: 2 !important; }
+.dashboard-third[data-orientation="portrait"] > .date-card {
+  grid-column: 1 !important;
+  grid-row: 3 !important;
+  min-height: 0;
+  margin: 0 !important;
+  padding: 8px 14px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+.dashboard-third[data-orientation="portrait"] > .glucose { grid-column: 1 !important; grid-row: 4 !important; }
+.dashboard-third[data-orientation="portrait"] > .date-card .date-copy {
+  width: 100% !important;
+  align-items: center !important;
+  gap: 0 !important;
+  margin: 0 !important;
+}
+.dashboard-third[data-orientation="portrait"] > .date-card .date-copy strong {
+  margin-bottom: 6px !important;
+  font-size: 1.9rem !important;
+}
+.dashboard-third[data-orientation="portrait"] > .date-card .week span {
+  padding: 2px 1px !important;
+  font-size: .68rem !important;
+}
+
+/* Old Safari keeps the same hierarchy with block/float primitives. */
+.old-ios-safari .dashboard-third[data-orientation="landscape"] {
+  display: block !important;
+  height: calc(100vh - 12px) !important;
+  padding: 12px 12px 8px !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .clock-card,
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .weather-card,
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .date-card,
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .glucose {
+  box-sizing: border-box !important;
+  min-height: 0 !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .clock-card {
+  float: left !important;
+  width: calc(44% - 6px) !important;
+  height: calc(42% - 6px) !important;
+  padding: 10px !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .weather-card {
+  float: right !important;
+  width: calc(56% - 6px) !important;
+  height: calc(42% - 6px) !important;
+  padding: 12px 16px !important;
+  margin: 0 !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .date-card {
+  float: right !important;
+  clear: none !important;
+  width: calc(56% - 6px) !important;
+  height: calc(14% - 6px) !important;
+  margin: 8px 0 0 !important;
+  padding: 6px 12px !important;
+  display: block !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .glucose {
+  float: none !important;
+  clear: both !important;
+  width: 100% !important;
+  height: calc(44% - 6px) !important;
+  margin: 8px 0 0 !important;
+  padding: 12px !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .clock-card .clock-content {
+  height: 100% !important;
+  justify-content: center !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .clock-card .clock {
+  flex-basis: 270px !important;
+  width: 270px !important;
+  height: 270px !important;
+  margin: 0 !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .date-card .date-copy {
+  width: 100% !important;
+  align-items: center !important;
+  gap: 0 !important;
+  margin: 0 !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .date-card .date-copy strong {
+  margin: 0 0 7px !important;
+  font-size: 2.15rem !important;
+  line-height: .9 !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .date-card .week {
+  width: 270px !important;
+  max-width: 100% !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .date-card .week span {
+  padding: 2px 0 !important;
+  font-size: .7rem !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .weather-card .weather-meta {
+  top: 50% !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .weather-card .weather-meta > div {
+  margin-bottom: 5px !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .glucose .chart {
+  height: 180px !important;
+}
