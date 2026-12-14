@@ -1940,6 +1940,44 @@ body { position: relative; }
   text-shadow: 0 0 9px rgba(120,169,130,.22);
 }
 
+/* Trend arrow readability pass: keep the live indicator independent from the
+   reading column's shrinking behavior.  Fixed-pixel fallbacks are intentional
+   for iOS 9 Safari, which does not reliably resolve modern fluid sizing. */
+.dashboard-third[data-orientation="landscape"] > .glucose .reading-row {
+  gap: 14px !important;
+  white-space: nowrap;
+}
+.dashboard-third[data-orientation="landscape"] > .glucose .trend-arrow {
+  display: inline-block !important;
+  min-width: 56px;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 56px !important;
+  font-weight: 700;
+  line-height: .9 !important;
+  text-align: center;
+  vertical-align: middle;
+  transform: translateY(2px);
+  -webkit-transform: translateY(2px);
+}
+.dashboard-third[data-orientation="landscape"] > .glucose .trend,
+.dashboard-third[data-orientation="landscape"] > .glucose .trend.offline {
+  border: 0 !important;
+  box-shadow: none !important;
+}
+.dashboard-third[data-orientation="landscape"] > .glucose .trend.offline .trend-arrow {
+  display: none !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .glucose .reading-row {
+  gap: 14px !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .glucose .trend-arrow {
+  min-width: 68px !important;
+  font-size: 68px !important;
+  line-height: .86 !important;
+  transform: translateY(1px) scale(1.08);
+  -webkit-transform: translateY(1px) scale(1.08);
+}
+
 /* Keep the same sizing relationship in the old iPad block-flow fallback. */
 .old-ios-safari .dashboard-third[data-orientation="landscape"] > .clock-card {
   height: calc(56% - 7px) !important;
