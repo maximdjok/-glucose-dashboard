@@ -2140,10 +2140,20 @@ body { position: relative; }
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
+  margin-top: 10px !important;
 }
 .old-ios-safari .dashboard-third[data-orientation="landscape"] > .date-card .date-copy {
   margin: 0 !important;
   padding: 0 !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .date-card .date-copy strong {
+  margin-bottom: 18px !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .glucose {
+  margin-top: 10px !important;
+  position: relative !important;
+  top: 10px !important;
+  height: calc(44% - 16px) !important;
 }
 
 /* Keep the numerals legible while moving their SVG coordinates inward so the
