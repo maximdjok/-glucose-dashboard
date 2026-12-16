@@ -2131,3 +2131,19 @@ body { position: relative; }
 .old-ios-safari .dashboard-third[data-orientation="landscape"] > .date-card {
   height: calc(18% - 6px) !important;
 }
+
+/* Old iPad float layout: the clock is the tallest upper card, so the date
+   card must use the matching height; this removes the dead strip before the
+   full-width glucose panel. */
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .date-card {
+  height: calc(28% - 6px) !important;
+}
+
+/* Keep the numerals legible while moving their SVG coordinates inward so the
+   larger type never touches the clock contour. */
+.dashboard-third[data-orientation="landscape"] .clock-numbers {
+  font-size: 22px !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] .clock-numbers {
+  font-size: 24px !important;
+}

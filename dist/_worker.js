@@ -1,4 +1,4 @@
-const APP_VERSION = '2026-12-16-layout-arrow30';
+const APP_VERSION = '2026-12-16-ipad-layout31';
 
 export default {
   async fetch(request, env) {
