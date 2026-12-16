@@ -2137,6 +2137,13 @@ body { position: relative; }
    full-width glucose panel. */
 .old-ios-safari .dashboard-third[data-orientation="landscape"] > .date-card {
   height: calc(28% - 6px) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .date-card .date-copy {
+  margin: 0 !important;
+  padding: 0 !important;
 }
 
 /* Keep the numerals legible while moving their SVG coordinates inward so the
