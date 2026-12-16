@@ -1903,7 +1903,16 @@ body { position: relative; }
 }
 
 .dashboard-third[data-orientation="landscape"] > .clock-card {
+  grid-column: 2 !important;
   grid-row: 1 / span 2 !important;
+}
+.dashboard-third[data-orientation="landscape"] > .weather-card {
+  grid-column: 1 !important;
+  grid-row: 1 !important;
+}
+.dashboard-third[data-orientation="landscape"] > .date-card {
+  grid-column: 1 !important;
+  grid-row: 2 !important;
 }
 .dashboard-third[data-orientation="landscape"] > .clock-card .clock {
   flex-basis: 250px !important;
@@ -1980,7 +1989,94 @@ body { position: relative; }
 
 /* Keep the same sizing relationship in the old iPad block-flow fallback. */
 .old-ios-safari .dashboard-third[data-orientation="landscape"] > .clock-card {
+  float: right !important;
   height: calc(56% - 7px) !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .weather-card {
+  float: left !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .date-card {
+  float: left !important;
+  clear: none !important;
+}
+
+/* Render the live trend with a CSS shape instead of a Unicode glyph.  The
+   same fixed geometry is therefore used by Linux, modern iPadOS and old
+   Safari; only the explicit rotation changes with the API direction. */
+.dashboard-third[data-orientation="landscape"] > .glucose .trend-arrow {
+  position: relative !important;
+  display: inline-block !important;
+  width: 58px !important;
+  min-width: 58px !important;
+  height: 58px !important;
+  overflow: visible !important;
+  font-size: 0 !important;
+  line-height: 0 !important;
+  color: #78a982 !important;
+  transform: translateY(2px) rotate(0deg) !important;
+  -webkit-transform: translateY(2px) rotate(0deg) !important;
+}
+.dashboard-third[data-orientation="landscape"] > .glucose .trend-arrow::before {
+  content: '';
+  position: absolute;
+  left: 7px;
+  top: 25px;
+  width: 37px;
+  height: 8px;
+  background: currentColor;
+  border-radius: 5px;
+}
+.dashboard-third[data-orientation="landscape"] > .glucose .trend-arrow::after {
+  content: '';
+  position: absolute;
+  right: 4px;
+  top: 17px;
+  width: 20px;
+  height: 20px;
+  border-right: 8px solid currentColor;
+  border-bottom: 8px solid currentColor;
+  transform: rotate(-45deg) !important;
+  -webkit-transform: rotate(-45deg) !important;
+}
+.dashboard-third[data-orientation="landscape"] > .glucose .trend-arrow[data-trend="↘"] {
+  transform: translateY(2px) rotate(45deg) !important;
+  -webkit-transform: translateY(2px) rotate(45deg) !important;
+}
+.dashboard-third[data-orientation="landscape"] > .glucose .trend-arrow[data-trend="↗"] {
+  transform: translateY(2px) rotate(-45deg) !important;
+  -webkit-transform: translateY(2px) rotate(-45deg) !important;
+}
+.dashboard-third[data-orientation="landscape"] > .glucose .trend.offline .trend-arrow {
+  display: none !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .glucose .trend-arrow {
+  width: 68px !important;
+  min-width: 68px !important;
+  height: 68px !important;
+  transform: translateY(1px) rotate(0deg) !important;
+  -webkit-transform: translateY(1px) rotate(0deg) !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .glucose .trend-arrow::before {
+  left: 8px;
+  top: 29px;
+  width: 43px;
+  height: 9px;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .glucose .trend-arrow::after {
+  right: 5px;
+  top: 20px;
+  width: 23px;
+  height: 23px;
+  border-right-width: 9px;
+  border-bottom-width: 9px;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .glucose .trend-arrow[data-trend="↘"] {
+  transform: translateY(1px) rotate(45deg) !important;
+  -webkit-transform: translateY(1px) rotate(45deg) !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .glucose .trend-arrow[data-trend="↗"] {
+  transform: translateY(1px) rotate(-45deg) !important;
+  -webkit-transform: translateY(1px) rotate(-45deg) !important;
 }
 .old-ios-safari .dashboard-third[data-orientation="landscape"] > .clock-card .clock {
   flex-basis: 300px !important;
