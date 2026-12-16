@@ -2018,11 +2018,20 @@ body { position: relative; }
 /* Give the restored 250px clock enough vertical room without taking the
    calendar or the full-width glucose card out of the viewport. */
 .dashboard-third[data-orientation="landscape"] {
-  grid-template-rows: minmax(0, 1.35fr) minmax(0, .58fr) minmax(0, 1.17fr) !important;
+  grid-template-rows: minmax(0, 1.12fr) minmax(0, .81fr) minmax(0, 1.17fr) !important;
 }
 .dashboard-third[data-orientation="landscape"] > .glucose {
   padding: 10px 14px !important;
 }
 .dashboard-third[data-orientation="landscape"] > .glucose .chart {
   height: 120px !important;
+}
+
+/* Match the modern vertical balance in the no-Grid iPad fallback: give the
+   calendar enough breathing room while removing unused weather height. */
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .weather-card {
+  height: calc(28% - 6px) !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .date-card {
+  height: calc(18% - 6px) !important;
 }
