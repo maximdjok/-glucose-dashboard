@@ -1,6 +1,6 @@
 /* ES5-style client code for older Safari/iPad browsers. */
 (function () {
-  var APP_VERSION = '2026-12-17-orientation-resume34';
+  var APP_VERSION = '2026-12-17-offline35';
   var hourHand = document.getElementById('hourHand');
   var minuteHand = document.getElementById('minuteHand');
   var secondHand = document.getElementById('secondHand');
@@ -241,6 +241,12 @@
     xhr.ontimeout = function () { finish(new Error('request timeout')); };
     xhr.send(null);
   }
+  function readStoredJson(key) {
+    try { var raw = window.localStorage.getItem(key); return raw ? JSON.parse(raw) : null; } catch (e) { return null; }
+  }
+  function writeStoredJson(key, value) {
+    try { window.localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
+  }
   function checkForUpdate() {
     requestJson('/api/version?ts=' + new Date().getTime(), function (err, data) {
       if (!err && data && data.version && data.version !== APP_VERSION) window.location.replace(window.location.pathname + '?v=' + new Date().getTime());
@@ -347,17 +353,50 @@
     }
     mirrorThirdDashboard();
   }
-  function loadGlucose() { requestJson('/api/glucose', function (err, data) { if (err || !data || !data.current) { updatedLabel.textContent = 'нет связи'; setGlucoseOffline(true); if (latestData) renderChart(latestData); return; } var direction = trendGlyph(data.current.direction), arrow = trendAngle(data.current.direction); glucoseValue.textContent = String(data.current.value); if (glucoseUnit) glucoseUnit.textContent = data.current.unit === 'mmol/L' ? 'ммоль/л' : 'мг/дл'; glucoseTrend.className = 'trend'; glucoseTrend.setAttribute('data-trend', direction); var trendArrow = document.querySelector('#glucoseTrend .trend-arrow'); if (trendArrow) { trendArrow.textContent = direction; trendArrow.setAttribute('data-trend', direction); } glucoseTrend.setAttribute('aria-label', direction === '→' ? 'стабильно' : 'изменение'); if (glucoseValue2) { glucoseValue2.textContent = String(data.current.value); if (glucoseText2) glucoseText2.textContent = String(data.current.value); glucoseTrend2.setAttribute('aria-label', arrow[1]); document.getElementById('trendArrow2').setAttribute('transform', 'rotate(' + arrow[0] + ',100,100)'); } setGlucoseOffline(false); latestData = data; renderChart(data); var d = moscowDate(); updatedLabel.textContent = pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()); }); }
-  function loadWeather() { requestJson('/api/weather', function (err, data) { if (err || !data) return; var temp = (data.temperature > 0 ? '+' : '') + data.temperature + '°', feels = (data.feelsLike > 0 ? '+' : '') + data.feelsLike + '°', windText = data.wind + ' км/ч'; temperature.textContent = temp; condition.textContent = data.condition; feelsLike.textContent = feels; wind.textContent = windText; humidity.textContent = data.humidity + '%'; if (temperature2) { temperature2.textContent = temp; condition2.textContent = data.condition; feelsLike2.textContent = feels; wind2.textContent = windText; humidity2.textContent = data.humidity + '%'; } if (temperature3) { temperature3.textContent = temp; condition3.textContent = data.condition; feelsLike3.textContent = feels; wind3.textContent = windText; humidity3.textContent = data.humidity + '%'; } }); }
+  function applyGlucoseData(data, cached) {
+    if (!data || !data.current) return;
+    var direction = trendGlyph(data.current.direction), arrow = trendAngle(data.current.direction);
+    glucoseValue.textContent = String(data.current.value);
+    if (glucoseUnit) glucoseUnit.textContent = data.current.unit === 'mmol/L' ? 'ммоль/л' : 'мг/дл';
+    glucoseTrend.className = 'trend'; glucoseTrend.setAttribute('data-trend', direction);
+    var trendArrow = document.querySelector('#glucoseTrend .trend-arrow');
+    if (trendArrow) { trendArrow.textContent = direction; trendArrow.setAttribute('data-trend', direction); }
+    glucoseTrend.setAttribute('aria-label', direction === '→' ? 'стабильно' : 'изменение');
+    if (glucoseValue2) {
+      glucoseValue2.textContent = String(data.current.value); if (glucoseText2) glucoseText2.textContent = String(data.current.value);
+      glucoseTrend2.setAttribute('aria-label', arrow[1]); document.getElementById('trendArrow2').setAttribute('transform', 'rotate(' + arrow[0] + ',100,100)');
+    }
+    setGlucoseOffline(false); latestData = data; renderChart(data);
+    if (!cached) { var d = moscowDate(); updatedLabel.textContent = pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()); }
+  }
+  function applyWeatherData(data) {
+    if (!data) return;
+    var temp = (data.temperature > 0 ? '+' : '') + data.temperature + '°', feels = (data.feelsLike > 0 ? '+' : '') + data.feelsLike + '°', windText = data.wind + ' км/ч';
+    temperature.textContent = temp; condition.textContent = data.condition; feelsLike.textContent = feels; wind.textContent = windText; humidity.textContent = data.humidity + '%';
+    if (temperature2) { temperature2.textContent = temp; condition2.textContent = data.condition; feelsLike2.textContent = feels; wind2.textContent = windText; humidity2.textContent = data.humidity + '%'; }
+    if (temperature3) { temperature3.textContent = temp; condition3.textContent = data.condition; feelsLike3.textContent = feels; wind3.textContent = windText; humidity3.textContent = data.humidity + '%'; }
+  }
+  function restoreStoredData() {
+    var cachedGlucose = readStoredJson('glucoseDashboard.glucose');
+    var cachedWeather = readStoredJson('glucoseDashboard.weather');
+    if (cachedGlucose && cachedGlucose.current) { applyGlucoseData(cachedGlucose, true); updatedLabel.textContent = 'последние данные'; }
+    if (cachedWeather) applyWeatherData(cachedWeather);
+  }
+  function loadGlucose() { requestJson('/api/glucose', function (err, data) { if (err || !data || !data.current) { updatedLabel.textContent = 'нет связи'; if (latestData && latestData.current) { applyGlucoseData(latestData, true); } else setGlucoseOffline(true); if (latestData) renderChart(latestData); return; } writeStoredJson('glucoseDashboard.glucose', data); applyGlucoseData(data, false); }); }
+  function loadWeather() { requestJson('/api/weather', function (err, data) { if (err || !data) return; writeStoredJson('glucoseDashboard.weather', data); applyWeatherData(data); }); }
   function switchDashboard(index) { var target = Number(index); if (isNaN(target)) target = currentDashboard; currentDashboard = Math.max(0, Math.min(2, target)); var first = dashboardFirst, second = document.querySelector('.dashboard-second'), third = dashboardThird, dots = document.querySelectorAll('.dashboard-dot'); if (first) { first.style.display = currentDashboard === 0 ? (gridSupported ? 'flex' : 'block') : 'none'; first.setAttribute('aria-hidden', currentDashboard === 0 ? 'false' : 'true'); } if (second) { second.style.display = currentDashboard === 1 ? (gridSupported ? 'grid' : 'block') : 'none'; second.setAttribute('aria-hidden', currentDashboard === 1 ? 'false' : 'true'); } if (third) { third.style.display = currentDashboard === 2 ? (gridSupported ? 'grid' : 'block') : 'none'; third.setAttribute('aria-hidden', currentDashboard === 2 ? 'false' : 'true'); } for (var i = 0; i < dots.length; i++) dots[i].className = 'dashboard-dot' + (i === currentDashboard ? ' active' : ''); try { window.localStorage.setItem('dashboardIndex', String(currentDashboard)); } catch (e) {} }
   function setupDashboardSwitching() { var dots = document.querySelectorAll('.dashboard-dot'), i; for (i = 0; i < dots.length; i++) (function (dot) { dot.addEventListener('click', function () { switchDashboard(Number(dot.getAttribute('data-dashboard'))); }); })(dots[i]); document.addEventListener('keydown', function (e) { if (e.keyCode === 37 || e.keyCode === 39) switchDashboard(currentDashboard + (e.keyCode === 39 ? 1 : -1)); }); var startX = null; document.addEventListener('touchstart', function (e) { if (e.touches && e.touches.length) startX = e.touches[0].clientX; }, false); document.addEventListener('touchend', function (e) { if (startX === null || !e.changedTouches || !e.changedTouches.length) return; var dx = e.changedTouches[0].clientX - startX; startX = null; if (Math.abs(dx) > 45) switchDashboard(currentDashboard + (dx < 0 ? 1 : -1)); }, false); var saved = null; try { saved = Number(window.localStorage.getItem('dashboardIndex')); } catch (e) {} /* Old Safari starts in the first view, but a saved/selected third view remains available. */ switchDashboard(isNaN(saved) ? 0 : saved); }
+  function setupOfflineSupport() {
+    if (!('serviceWorker' in navigator)) return;
+    try { navigator.serviceWorker.register('/sw.js', { scope: '/' }); } catch (e) {}
+  }
   scheduleViewportFit(); setupWakeLock();
   window.addEventListener('resize', scheduleViewportFit);
   window.addEventListener('orientationchange', scheduleViewportFit);
   window.addEventListener('pageshow', scheduleViewportFit);
   window.addEventListener('focus', scheduleViewportFit);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) scheduleViewportFit(); });
-  updateClock(); setupDashboardSwitching(); setInterval(updateClock, 1000); renderChart({ points: [] }); loadGlucose(); setInterval(loadGlucose, 60000); setInterval(function () { renderChart(latestData || { points: [] }); }, 1000); loadWeather(); setInterval(loadWeather, 600000); checkForUpdate(); setInterval(checkForUpdate, 60000);
+  updateClock(); setupDashboardSwitching(); restoreStoredData(); setupOfflineSupport(); setInterval(updateClock, 1000); if (!latestData) renderChart({ points: [] }); loadGlucose(); setInterval(loadGlucose, 60000); setInterval(function () { renderChart(latestData || { points: [] }); }, 1000); loadWeather(); setInterval(loadWeather, 600000); checkForUpdate(); setInterval(checkForUpdate, 60000);
   var buttons = document.querySelectorAll('.period');
   for (var b = 0; b < buttons.length; b++) (function (button) { button.addEventListener('click', function () { for (var j = 0; j < buttons.length; j++) buttons[j].classList.remove('active'); button.classList.add('active'); selectedHours = Number(button.getAttribute('data-hours')); if (latestData) renderChart(latestData); }); })(buttons[b]);
 }());

@@ -1,8 +1,15 @@
-const APP_VERSION = '2026-12-17-orientation-resume34';
+const APP_VERSION = '2026-12-17-offline35';
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === '/offline.appcache') {
+      const response = await env.ASSETS.fetch(request);
+      const headers = new Headers(response.headers);
+      headers.set('content-type', 'text/cache-manifest; charset=utf-8');
+      headers.set('cache-control', 'no-cache');
+      return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+    }
     if (url.pathname === '/api/version') {
       return Response.json({ version: APP_VERSION }, { headers: { 'cache-control': 'no-store' } });
     }

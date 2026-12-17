@@ -1,0 +1,19 @@
+CACHE MANIFEST
+# glucose-dashboard offline shell 2026-12-17-offline35
+
+CACHE:
+/
+/index.html
+/legacy.css
+/styles.css?v=design-rhythm33
+/app.js?v=offline35
+/manifest.webmanifest
+/icon.svg?v=monitor1
+/icon-180.png?v=monitor1
+
+NETWORK:
+/api/
+*
+
+FALLBACK:
+/ /index.html
