@@ -1,6 +1,6 @@
 /* ES5-style client code for older Safari/iPad browsers. */
 (function () {
-  var APP_VERSION = '2026-12-16-design-rhythm33';
+  var APP_VERSION = '2026-12-17-orientation-resume34';
   var hourHand = document.getElementById('hourHand');
   var minuteHand = document.getElementById('minuteHand');
   var secondHand = document.getElementById('secondHand');
@@ -142,11 +142,34 @@
     document.addEventListener('visibilitychange', function () { if (!document.hidden) requestWakeLock(); });
   }
 
+  function getViewportBox() {
+    var vw = window.innerWidth || document.documentElement.clientWidth || 0;
+    var vh = window.innerHeight || document.documentElement.clientHeight || 0;
+    var landscapeHint = false;
+    /* Older iPad Safari can restore a page with portrait innerWidth/innerHeight
+       while the device is already horizontal. The orientation property and
+       media query remain correct in that short-lived state, so use them as a
+       recovery hint and swap the stale dimensions when necessary. */
+    try {
+      if (typeof window.orientation === 'number') landscapeHint = Math.abs(window.orientation) === 90;
+    } catch (e) {}
+    if (!landscapeHint) {
+      try {
+        if (window.screen && window.screen.orientation && /landscape/i.test(window.screen.orientation.type || '')) landscapeHint = true;
+      } catch (e2) {}
+    }
+    if (!landscapeHint && window.matchMedia) {
+      try { landscapeHint = window.matchMedia('(orientation: landscape)').matches; } catch (e3) {}
+    }
+    if (landscapeHint && vw < vh) { var swap = vw; vw = vh; vh = swap; }
+    return { width: vw, height: vh, landscape: landscapeHint || vw > vh };
+  }
+
   function fitViewport() {
     var dashboard = document.querySelector('.dashboard');
-    var vw = window.innerWidth, vh = window.innerHeight;
+    var viewport = getViewportBox(), vw = viewport.width, vh = viewport.height;
     if (!dashboard || !vw || !vh) return;
-    var landscape = vw > vh, baseW = landscape ? 800 : 430;
+    var landscape = viewport.landscape, baseW = landscape ? 800 : 430;
     /* Match the composition canvas to the visible viewport instead of leaving letterbox bands. */
     var baseH = landscape
       ? Math.max(360, Math.min(620, Math.round(baseW * vh / vw)))
@@ -173,6 +196,22 @@
       var chartSpace = glucoseBase - (landscape ? 28 + 18 + 14 : 32 + 18 + 14);
       plot.style.height = landscape ? Math.max(96, Math.min(220, chartSpace)) + 'px' : Math.max(92, Math.min(150, Math.round(baseH * .15))) + 'px';
     }
+  }
+
+  /* iOS Safari may restore the page from another app without emitting
+     orientationchange/resize. Run a small delayed series so the final pass
+     happens after its visual viewport has settled. */
+  var fitViewportTimer = null;
+  function scheduleViewportFit() {
+    fitViewport();
+    if (fitViewportTimer) { clearTimeout(fitViewportTimer); fitViewportTimer = null; }
+    var delays = [50, 250, 700];
+    function next() {
+      if (!delays.length) return;
+      var delay = delays.shift();
+      fitViewportTimer = setTimeout(function () { fitViewport(); next(); }, delay);
+    }
+    next();
   }
 
   function pad(n) { return n < 10 ? '0' + n : '' + n; }
@@ -312,9 +351,12 @@
   function loadWeather() { requestJson('/api/weather', function (err, data) { if (err || !data) return; var temp = (data.temperature > 0 ? '+' : '') + data.temperature + '°', feels = (data.feelsLike > 0 ? '+' : '') + data.feelsLike + '°', windText = data.wind + ' км/ч'; temperature.textContent = temp; condition.textContent = data.condition; feelsLike.textContent = feels; wind.textContent = windText; humidity.textContent = data.humidity + '%'; if (temperature2) { temperature2.textContent = temp; condition2.textContent = data.condition; feelsLike2.textContent = feels; wind2.textContent = windText; humidity2.textContent = data.humidity + '%'; } if (temperature3) { temperature3.textContent = temp; condition3.textContent = data.condition; feelsLike3.textContent = feels; wind3.textContent = windText; humidity3.textContent = data.humidity + '%'; } }); }
   function switchDashboard(index) { var target = Number(index); if (isNaN(target)) target = currentDashboard; currentDashboard = Math.max(0, Math.min(2, target)); var first = dashboardFirst, second = document.querySelector('.dashboard-second'), third = dashboardThird, dots = document.querySelectorAll('.dashboard-dot'); if (first) { first.style.display = currentDashboard === 0 ? (gridSupported ? 'flex' : 'block') : 'none'; first.setAttribute('aria-hidden', currentDashboard === 0 ? 'false' : 'true'); } if (second) { second.style.display = currentDashboard === 1 ? (gridSupported ? 'grid' : 'block') : 'none'; second.setAttribute('aria-hidden', currentDashboard === 1 ? 'false' : 'true'); } if (third) { third.style.display = currentDashboard === 2 ? (gridSupported ? 'grid' : 'block') : 'none'; third.setAttribute('aria-hidden', currentDashboard === 2 ? 'false' : 'true'); } for (var i = 0; i < dots.length; i++) dots[i].className = 'dashboard-dot' + (i === currentDashboard ? ' active' : ''); try { window.localStorage.setItem('dashboardIndex', String(currentDashboard)); } catch (e) {} }
   function setupDashboardSwitching() { var dots = document.querySelectorAll('.dashboard-dot'), i; for (i = 0; i < dots.length; i++) (function (dot) { dot.addEventListener('click', function () { switchDashboard(Number(dot.getAttribute('data-dashboard'))); }); })(dots[i]); document.addEventListener('keydown', function (e) { if (e.keyCode === 37 || e.keyCode === 39) switchDashboard(currentDashboard + (e.keyCode === 39 ? 1 : -1)); }); var startX = null; document.addEventListener('touchstart', function (e) { if (e.touches && e.touches.length) startX = e.touches[0].clientX; }, false); document.addEventListener('touchend', function (e) { if (startX === null || !e.changedTouches || !e.changedTouches.length) return; var dx = e.changedTouches[0].clientX - startX; startX = null; if (Math.abs(dx) > 45) switchDashboard(currentDashboard + (dx < 0 ? 1 : -1)); }, false); var saved = null; try { saved = Number(window.localStorage.getItem('dashboardIndex')); } catch (e) {} /* Old Safari starts in the first view, but a saved/selected third view remains available. */ switchDashboard(isNaN(saved) ? 0 : saved); }
-  fitViewport(); setupWakeLock();
-  window.addEventListener('resize', fitViewport);
-  window.addEventListener('orientationchange', fitViewport);
+  scheduleViewportFit(); setupWakeLock();
+  window.addEventListener('resize', scheduleViewportFit);
+  window.addEventListener('orientationchange', scheduleViewportFit);
+  window.addEventListener('pageshow', scheduleViewportFit);
+  window.addEventListener('focus', scheduleViewportFit);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) scheduleViewportFit(); });
   updateClock(); setupDashboardSwitching(); setInterval(updateClock, 1000); renderChart({ points: [] }); loadGlucose(); setInterval(loadGlucose, 60000); setInterval(function () { renderChart(latestData || { points: [] }); }, 1000); loadWeather(); setInterval(loadWeather, 600000); checkForUpdate(); setInterval(checkForUpdate, 60000);
   var buttons = document.querySelectorAll('.period');
   for (var b = 0; b < buttons.length; b++) (function (button) { button.addEventListener('click', function () { for (var j = 0; j < buttons.length; j++) buttons[j].classList.remove('active'); button.classList.add('active'); selectedHours = Number(button.getAttribute('data-hours')); if (latestData) renderChart(latestData); }); })(buttons[b]);
