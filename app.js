@@ -1,6 +1,6 @@
 /* ES5-style client code for older Safari/iPad browsers. */
 (function () {
-  var APP_VERSION = '2026-12-17-offline35';
+  var APP_VERSION = '2026-12-18-offline36';
   var hourHand = document.getElementById('hourHand');
   var minuteHand = document.getElementById('minuteHand');
   var secondHand = document.getElementById('secondHand');
@@ -379,10 +379,15 @@
   function restoreStoredData() {
     var cachedGlucose = readStoredJson('glucoseDashboard.glucose');
     var cachedWeather = readStoredJson('glucoseDashboard.weather');
-    if (cachedGlucose && cachedGlucose.current) { applyGlucoseData(cachedGlucose, true); updatedLabel.textContent = 'последние данные'; }
+    if (cachedGlucose && cachedGlucose.current) {
+      applyGlucoseData(cachedGlucose, true);
+      setGlucoseOffline(true);
+      updatedLabel.textContent = 'нет связи';
+      renderChart(cachedGlucose);
+    }
     if (cachedWeather) applyWeatherData(cachedWeather);
   }
-  function loadGlucose() { requestJson('/api/glucose', function (err, data) { if (err || !data || !data.current) { updatedLabel.textContent = 'нет связи'; if (latestData && latestData.current) { applyGlucoseData(latestData, true); } else setGlucoseOffline(true); if (latestData) renderChart(latestData); return; } writeStoredJson('glucoseDashboard.glucose', data); applyGlucoseData(data, false); }); }
+  function loadGlucose() { requestJson('/api/glucose', function (err, data) { if (err || !data || !data.current) { updatedLabel.textContent = 'нет связи'; setGlucoseOffline(true); if (latestData) renderChart(latestData); return; } writeStoredJson('glucoseDashboard.glucose', data); applyGlucoseData(data, false); }); }
   function loadWeather() { requestJson('/api/weather', function (err, data) { if (err || !data) return; writeStoredJson('glucoseDashboard.weather', data); applyWeatherData(data); }); }
   function switchDashboard(index) { var target = Number(index); if (isNaN(target)) target = currentDashboard; currentDashboard = Math.max(0, Math.min(2, target)); var first = dashboardFirst, second = document.querySelector('.dashboard-second'), third = dashboardThird, dots = document.querySelectorAll('.dashboard-dot'); if (first) { first.style.display = currentDashboard === 0 ? (gridSupported ? 'flex' : 'block') : 'none'; first.setAttribute('aria-hidden', currentDashboard === 0 ? 'false' : 'true'); } if (second) { second.style.display = currentDashboard === 1 ? (gridSupported ? 'grid' : 'block') : 'none'; second.setAttribute('aria-hidden', currentDashboard === 1 ? 'false' : 'true'); } if (third) { third.style.display = currentDashboard === 2 ? (gridSupported ? 'grid' : 'block') : 'none'; third.setAttribute('aria-hidden', currentDashboard === 2 ? 'false' : 'true'); } for (var i = 0; i < dots.length; i++) dots[i].className = 'dashboard-dot' + (i === currentDashboard ? ' active' : ''); try { window.localStorage.setItem('dashboardIndex', String(currentDashboard)); } catch (e) {} }
   function setupDashboardSwitching() { var dots = document.querySelectorAll('.dashboard-dot'), i; for (i = 0; i < dots.length; i++) (function (dot) { dot.addEventListener('click', function () { switchDashboard(Number(dot.getAttribute('data-dashboard'))); }); })(dots[i]); document.addEventListener('keydown', function (e) { if (e.keyCode === 37 || e.keyCode === 39) switchDashboard(currentDashboard + (e.keyCode === 39 ? 1 : -1)); }); var startX = null; document.addEventListener('touchstart', function (e) { if (e.touches && e.touches.length) startX = e.touches[0].clientX; }, false); document.addEventListener('touchend', function (e) { if (startX === null || !e.changedTouches || !e.changedTouches.length) return; var dx = e.changedTouches[0].clientX - startX; startX = null; if (Math.abs(dx) > 45) switchDashboard(currentDashboard + (dx < 0 ? 1 : -1)); }, false); var saved = null; try { saved = Number(window.localStorage.getItem('dashboardIndex')); } catch (e) {} /* Old Safari starts in the first view, but a saved/selected third view remains available. */ switchDashboard(isNaN(saved) ? 0 : saved); }

@@ -1,11 +1,11 @@
 /* Network-first navigation with a cached shell for offline reopening. */
-var SHELL_CACHE = 'glucose-dashboard-shell-2026-12-17-offline35';
+var SHELL_CACHE = 'glucose-dashboard-shell-2026-12-18-offline36';
 var SHELL = [
   '/',
   '/index.html',
   '/legacy.css',
   '/styles.css?v=design-rhythm33',
-  '/app.js?v=offline35',
+  '/app.js?v=offline36',
   '/manifest.webmanifest',
   '/icon.svg?v=monitor1',
   '/icon-180.png?v=monitor1',
