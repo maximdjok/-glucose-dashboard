@@ -249,7 +249,7 @@
     try { window.localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
   }
   function checkForUpdate() {
-    requestJson('/api/version?ts=' + new Date().getTime(), function (err, data) {
+    requestJson('/api/version', function (err, data) {
       if (!err && data && data.version && data.version !== APP_VERSION) window.location.replace(window.location.pathname + '?v=' + new Date().getTime());
     });
   }
@@ -398,7 +398,7 @@
     glucosePollTimer = window.setTimeout(loadGlucose, wait);
   }
   function loadGlucose() {
-    requestJson('/api/glucose?ts=' + new Date().getTime(), function (err, data) {
+    requestJson('/api/glucose', function (err, data) {
       if (err || !data || !data.current) {
         updatedLabel.textContent = 'нет связи'; setGlucoseOffline(true); if (latestData) renderChart(latestData);
         scheduleGlucosePoll(15000); return;
