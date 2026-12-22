@@ -404,8 +404,12 @@
         scheduleGlucosePoll(15000); return;
       }
       writeStoredJson('glucoseDashboard.glucose', data);
-      applyGlucoseData(data, !!data.cached);
-      scheduleGlucosePoll(data.nextPollMs);
+    applyGlucoseData(data, !!data.cached);
+    var nextDelay = data.nextPollMs;
+    if (Number(data.latestTime) > 0 && Number(data.estimatedIntervalMs) > 0) {
+      nextDelay = Number(data.latestTime) + Number(data.estimatedIntervalMs) + 1000 - new Date().getTime();
+    }
+    scheduleGlucosePoll(nextDelay);
     });
   }
   function loadWeather() { requestJson('/api/weather', function (err, data) { if (err || !data) return; writeStoredJson('glucoseDashboard.weather', data); applyWeatherData(data); }); }
