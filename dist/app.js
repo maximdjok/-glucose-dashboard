@@ -1,6 +1,6 @@
 /* ES5-style client code for older Safari/iPad browsers. */
 (function () {
-  var APP_VERSION = '2026-12-18-offline36';
+  var APP_VERSION = '2026-12-23-adaptive1';
   var hourHand = document.getElementById('hourHand');
   var minuteHand = document.getElementById('minuteHand');
   var secondHand = document.getElementById('secondHand');
@@ -38,6 +38,7 @@
   var humidity2 = document.getElementById('humidity2');
   var wakeLockButton = document.getElementById('wakeLockButton');
   var wakeLock = null;
+  var glucosePollTimer = null;
   var dashboardFirst = document.querySelector('body > .dashboard:not(.dashboard-second):not(.dashboard-third)');
   var dashboardThird = document.querySelector('.dashboard-third');
   var hourHand3 = null, minuteHand3 = null, secondHand3 = null, dateLabel3 = null;
@@ -387,7 +388,26 @@
     }
     if (cachedWeather) applyWeatherData(cachedWeather);
   }
-  function loadGlucose() { requestJson('/api/glucose', function (err, data) { if (err || !data || !data.current) { updatedLabel.textContent = 'нет связи'; setGlucoseOffline(true); if (latestData) renderChart(latestData); return; } writeStoredJson('glucoseDashboard.glucose', data); applyGlucoseData(data, false); }); }
+  function scheduleGlucosePoll(delay) {
+    if (glucosePollTimer) window.clearTimeout(glucosePollTimer);
+    var wait = Number(delay);
+    if (!isFinite(wait)) wait = 60000;
+    /* The server sends an absolute schedule; the client only wakes when the
+       shared server cache says a new Gluroo read may be useful. */
+    wait = Math.max(1000, Math.min(wait, 10 * 60 * 1000));
+    glucosePollTimer = window.setTimeout(loadGlucose, wait);
+  }
+  function loadGlucose() {
+    requestJson('/api/glucose?ts=' + new Date().getTime(), function (err, data) {
+      if (err || !data || !data.current) {
+        updatedLabel.textContent = 'нет связи'; setGlucoseOffline(true); if (latestData) renderChart(latestData);
+        scheduleGlucosePoll(15000); return;
+      }
+      writeStoredJson('glucoseDashboard.glucose', data);
+      applyGlucoseData(data, !!data.cached);
+      scheduleGlucosePoll(data.nextPollMs);
+    });
+  }
   function loadWeather() { requestJson('/api/weather', function (err, data) { if (err || !data) return; writeStoredJson('glucoseDashboard.weather', data); applyWeatherData(data); }); }
   function switchDashboard(index) { var target = Number(index); if (isNaN(target)) target = currentDashboard; currentDashboard = Math.max(0, Math.min(2, target)); var first = dashboardFirst, second = document.querySelector('.dashboard-second'), third = dashboardThird, dots = document.querySelectorAll('.dashboard-dot'); if (first) { first.style.display = currentDashboard === 0 ? (gridSupported ? 'flex' : 'block') : 'none'; first.setAttribute('aria-hidden', currentDashboard === 0 ? 'false' : 'true'); } if (second) { second.style.display = currentDashboard === 1 ? (gridSupported ? 'grid' : 'block') : 'none'; second.setAttribute('aria-hidden', currentDashboard === 1 ? 'false' : 'true'); } if (third) { third.style.display = currentDashboard === 2 ? (gridSupported ? 'grid' : 'block') : 'none'; third.setAttribute('aria-hidden', currentDashboard === 2 ? 'false' : 'true'); } for (var i = 0; i < dots.length; i++) dots[i].className = 'dashboard-dot' + (i === currentDashboard ? ' active' : ''); try { window.localStorage.setItem('dashboardIndex', String(currentDashboard)); } catch (e) {} }
   function setupDashboardSwitching() { var dots = document.querySelectorAll('.dashboard-dot'), i; for (i = 0; i < dots.length; i++) (function (dot) { dot.addEventListener('click', function () { switchDashboard(Number(dot.getAttribute('data-dashboard'))); }); })(dots[i]); document.addEventListener('keydown', function (e) { if (e.keyCode === 37 || e.keyCode === 39) switchDashboard(currentDashboard + (e.keyCode === 39 ? 1 : -1)); }); var startX = null; document.addEventListener('touchstart', function (e) { if (e.touches && e.touches.length) startX = e.touches[0].clientX; }, false); document.addEventListener('touchend', function (e) { if (startX === null || !e.changedTouches || !e.changedTouches.length) return; var dx = e.changedTouches[0].clientX - startX; startX = null; if (Math.abs(dx) > 45) switchDashboard(currentDashboard + (dx < 0 ? 1 : -1)); }, false); var saved = null; try { saved = Number(window.localStorage.getItem('dashboardIndex')); } catch (e) {} /* Old Safari starts in the first view, but a saved/selected third view remains available. */ switchDashboard(isNaN(saved) ? 0 : saved); }
@@ -401,7 +421,7 @@
   window.addEventListener('pageshow', scheduleViewportFit);
   window.addEventListener('focus', scheduleViewportFit);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) scheduleViewportFit(); });
-  updateClock(); setupDashboardSwitching(); restoreStoredData(); setupOfflineSupport(); setInterval(updateClock, 1000); if (!latestData) renderChart({ points: [] }); loadGlucose(); setInterval(loadGlucose, 60000); setInterval(function () { renderChart(latestData || { points: [] }); }, 1000); loadWeather(); setInterval(loadWeather, 600000); checkForUpdate(); setInterval(checkForUpdate, 60000);
+  updateClock(); setupDashboardSwitching(); restoreStoredData(); setupOfflineSupport(); setInterval(updateClock, 1000); if (!latestData) renderChart({ points: [] }); loadGlucose(); setInterval(function () { renderChart(latestData || { points: [] }); }, 1000); loadWeather(); setInterval(loadWeather, 600000); checkForUpdate(); setInterval(checkForUpdate, 60000);
   var buttons = document.querySelectorAll('.period');
   for (var b = 0; b < buttons.length; b++) (function (button) { button.addEventListener('click', function () { for (var j = 0; j < buttons.length; j++) buttons[j].classList.remove('active'); button.classList.add('active'); selectedHours = Number(button.getAttribute('data-hours')); if (latestData) renderChart(latestData); }); })(buttons[b]);
 }());
