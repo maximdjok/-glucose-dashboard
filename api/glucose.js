@@ -2,7 +2,13 @@ var UPSTREAM = 'https://glucose-dashboard-buz.pages.dev/api/glucose';
 
 module.exports = async function (req, res) {
   try {
-    var response = await fetch(UPSTREAM);
+    // Vercel must not serve an old API response from its CDN. The shared
+    // cache lives in the Cloudflare worker, which is also the only layer
+    // allowed to decide when Gluroo should be queried.
+    var response = await fetch(UPSTREAM, {
+      cache: 'no-store',
+      headers: { 'cache-control': 'no-cache' }
+    });
     var data = await response.json();
     var points = Array.isArray(data.points) ? data.points : [];
     var times = points.slice(-10).map(function (point) { return Number(point.time); }).filter(function (time) { return isFinite(time); });
@@ -23,7 +29,9 @@ module.exports = async function (req, res) {
     data.pollPhase = 'scheduled';
     data.cached = false;
     var body = JSON.stringify(data);
-    res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=300, stale-while-revalidate=60');
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0');
+    res.setHeader('CDN-Cache-Control', 'no-store');
+    res.setHeader('Vercel-CDN-Cache-Control', 'no-store');
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.status(response.status).send(body);
   } catch (error) {
