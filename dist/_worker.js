@@ -1,4 +1,4 @@
-const APP_VERSION = '2026-12-23-adaptive1';
+const APP_VERSION = '2026-12-25-responsive-diagnostics1';
 const DISCOVERY_INTERVAL_MS = 1000;
 const DEFAULT_INTERVAL_MS = 5 * 60 * 1000;
 const MIN_INTERVAL_MS = 60 * 1000;
@@ -28,6 +28,40 @@ function jsonResponse(value, status, extraHeaders) {
     ...(extraHeaders || {})
   });
   return new Response(JSON.stringify(value), { status: status || 200, headers });
+}
+
+function clientLogResponse(status, value) {
+  return new Response(value || '', {
+    status: status || 204,
+    headers: { 'cache-control': 'no-store', 'access-control-allow-origin': '*' }
+  });
+}
+
+async function storeClientLog(request, env) {
+  if (request.method !== 'POST') return clientLogResponse(405);
+  const contentLength = Number(request.headers.get('content-length') || 0);
+  if (contentLength > 65536) return clientLogResponse(413);
+  let body;
+  try { body = await request.json(); } catch (error) { return clientLogResponse(400); }
+  if (!body || typeof body !== 'object' || typeof body.clientId !== 'string' || !Array.isArray(body.events)) return clientLogResponse(400);
+  const safe = {
+    clientId: body.clientId.slice(0, 80),
+    sentAt: Number(body.sentAt) || Date.now(),
+    context: body.context && typeof body.context === 'object' ? body.context : {},
+    events: body.events.slice(-240).map(event => ({
+      type: String(event && event.type || 'event').slice(0, 80),
+      at: Number(event && event.at) || Date.now(),
+      detail: event && event.detail && typeof event.detail === 'object' ? event.detail : {}
+    }))
+  };
+  const value = JSON.stringify(safe);
+  if (env.CLIENT_LOGS && typeof env.CLIENT_LOGS.put === 'function') {
+    const key = `client-log:${safe.sentAt}:${safe.clientId}:${crypto.randomUUID()}`;
+    await env.CLIENT_LOGS.put(key, value, { expirationTtl: 60 * 60 * 24 * 30 });
+  } else {
+    console.log('client-log', value);
+  }
+  return clientLogResponse(204);
 }
 
 function median(values) {
@@ -197,6 +231,7 @@ export default {
       return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
     }
     if (url.pathname === '/api/version') return jsonResponse({ version: APP_VERSION });
+    if (url.pathname === '/api/client-log') return storeClientLog(request, env);
     if (url.pathname === '/api/glucose') return getGlucose(env);
     if (url.pathname === '/api/weather') {
       try {

@@ -1,6 +1,6 @@
 /* ES5-style client code for older Safari/iPad browsers. */
 (function () {
-  var APP_VERSION = '2026-12-23-adaptive1';
+  var APP_VERSION = '2026-12-25-responsive-diagnostics1';
   var hourHand = document.getElementById('hourHand');
   var minuteHand = document.getElementById('minuteHand');
   var secondHand = document.getElementById('secondHand');
@@ -79,6 +79,73 @@
   if (!gridSupported) document.documentElement.className += ' old-ios-safari';
   var selectedHours = 3;
   var latestData = null;
+  var clientLogId = null;
+  var clientLogEvents = [];
+  var clientLogFlushTimer = null;
+
+  function getClientLogId() {
+    var key = 'glucoseDashboard.clientLogId', value = null;
+    try { value = window.localStorage.getItem(key); } catch (e) {}
+    if (!value) {
+      value = 'c-' + new Date().getTime().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+      try { window.localStorage.setItem(key, value); } catch (e2) {}
+    }
+    return value;
+  }
+  clientLogId = getClientLogId();
+
+  /* Diagnostics deliberately exclude glucose values, tokens, URLs and other
+     medical content. They record timing, errors and geometry only. */
+  function recordClientEvent(type, detail) {
+    var event = { type: String(type || 'event'), at: new Date().getTime(), detail: detail || {} };
+    clientLogEvents.push(event);
+    if (clientLogEvents.length > 240) clientLogEvents.splice(0, clientLogEvents.length - 240);
+  }
+  function collectLayoutSnapshot() {
+    var names = ['.weather-card', '.clock-card', '.date-card', '.glucose', '.chart-wrap', '.glucose-copy'];
+    var boxes = {}, i, node, rect;
+    for (i = 0; i < names.length; i++) {
+      node = document.querySelector('.dashboard-third ' + names[i]) || document.querySelector('.dashboard ' + names[i]);
+      if (!node || !node.getBoundingClientRect) continue;
+      rect = node.getBoundingClientRect();
+      boxes[names[i]] = { x: Math.round(rect.left), y: Math.round(rect.top), w: Math.round(rect.width), h: Math.round(rect.height) };
+    }
+    return boxes;
+  }
+  function clientContext() {
+    var viewport = getViewportBox();
+    return {
+      clientId: clientLogId,
+      appVersion: APP_VERSION,
+      userAgent: String(navigator.userAgent || '').slice(0, 180),
+      language: navigator.language || '',
+      viewport: { width: viewport.width, height: viewport.height, landscape: viewport.landscape, devicePixelRatio: window.devicePixelRatio || 1 },
+      oldSafari: !!oldIosSafari,
+      gridSupported: !!gridSupported,
+      dashboard: currentDashboard,
+      layout: collectLayoutSnapshot()
+    };
+  }
+  function flushClientLogs() {
+    if (!clientLogEvents.length) return;
+    var payload = { clientId: clientLogId, sentAt: new Date().getTime(), context: clientContext(), events: clientLogEvents.splice(0, clientLogEvents.length) };
+    var body;
+    try { body = JSON.stringify(payload); } catch (e) { return; }
+    if (navigator.sendBeacon) {
+      try { if (navigator.sendBeacon('/api/client-log', new Blob([body], { type: 'application/json' }))) return; } catch (e2) {}
+    }
+    try {
+      var xhr = new XMLHttpRequest(); xhr.open('POST', '/api/client-log', true); xhr.setRequestHeader('Content-Type', 'application/json'); xhr.send(body);
+    } catch (e3) {}
+  }
+  function startClientDiagnostics() {
+    recordClientEvent('session-start', {});
+    flushClientLogs();
+    clientLogFlushTimer = window.setInterval(flushClientLogs, 60 * 60 * 1000);
+    window.setInterval(function () { recordClientEvent('layout-sample', {}); }, 5 * 60 * 1000);
+    window.addEventListener('pagehide', flushClientLogs);
+    window.addEventListener('beforeunload', flushClientLogs);
+  }
 
   function setupThirdDashboard() {
     if (!dashboardFirst || !dashboardThird || thirdReady) return;
@@ -171,12 +238,14 @@
     var viewport = getViewportBox(), vw = viewport.width, vh = viewport.height;
     if (!dashboard || !vw || !vh) return;
     var landscape = viewport.landscape, baseW = landscape ? 800 : 430;
+    var compactLandscape = landscape && (vw / Math.max(1, vh)) < 1.42;
     /* Match the composition canvas to the visible viewport instead of leaving letterbox bands. */
     var baseH = landscape
       ? Math.max(360, Math.min(620, Math.round(baseW * vh / vw)))
       : Math.max(760, Math.min(1000, Math.round(baseW * vh / vw)));
     var scale = Math.min(vw / baseW, vh / baseH);
     dashboard.setAttribute('data-orientation', landscape ? 'landscape' : 'portrait');
+    dashboard.setAttribute('data-layout', compactLandscape ? 'compact' : 'roomy');
     dashboard.style.width = baseW + 'px';
     dashboard.style.height = baseH + 'px';
     dashboard.style.left = Math.max(0, (vw - baseW * scale) / 2) + 'px';
@@ -185,9 +254,9 @@
     dashboard.style.webkitTransform = transform;
     dashboard.style.transform = transform;
     var second = document.querySelector('.dashboard-second');
-    if (second) { second.setAttribute('data-orientation', landscape ? 'landscape' : 'portrait'); second.style.width = baseW + 'px'; second.style.height = baseH + 'px'; second.style.left = dashboard.style.left; second.style.top = dashboard.style.top; second.style.webkitTransform = transform; second.style.transform = transform; }
+    if (second) { second.setAttribute('data-orientation', landscape ? 'landscape' : 'portrait'); second.setAttribute('data-layout', compactLandscape ? 'compact' : 'roomy'); second.style.width = baseW + 'px'; second.style.height = baseH + 'px'; second.style.left = dashboard.style.left; second.style.top = dashboard.style.top; second.style.webkitTransform = transform; second.style.transform = transform; }
     var third = document.querySelector('.dashboard-third');
-    if (third) { third.setAttribute('data-orientation', landscape ? 'landscape' : 'portrait'); third.style.width = baseW + 'px'; third.style.height = baseH + 'px'; third.style.left = dashboard.style.left; third.style.top = dashboard.style.top; third.style.webkitTransform = transform; third.style.transform = transform; }
+    if (third) { third.setAttribute('data-orientation', landscape ? 'landscape' : 'portrait'); third.setAttribute('data-layout', compactLandscape ? 'compact' : 'roomy'); third.style.width = baseW + 'px'; third.style.height = baseH + 'px'; third.style.left = dashboard.style.left; third.style.top = dashboard.style.top; third.style.webkitTransform = transform; third.style.transform = transform; }
     var detailsBase = landscape ? Math.max(190, Math.min(230, Math.round(baseH * .34))) : 480;
     var details = dashboard.querySelector('.details');
     if (details) details.style.flexBasis = detailsBase + 'px';
@@ -197,6 +266,7 @@
       var chartSpace = glucoseBase - (landscape ? 28 + 18 + 14 : 32 + 18 + 14);
       plot.style.height = landscape ? Math.max(96, Math.min(220, chartSpace)) + 'px' : Math.max(92, Math.min(150, Math.round(baseH * .15))) + 'px';
     }
+    recordClientEvent('viewport-fit', { width: Math.round(vw), height: Math.round(vh), orientation: landscape ? 'landscape' : 'portrait', scale: Number(scale.toFixed(3)) });
   }
 
   /* iOS Safari may restore the page from another app without emitting
@@ -236,8 +306,13 @@
     if (dashboardThird) { var days3 = dashboardThird.querySelectorAll('#week span'); for (var j = 0; j < days3.length; j++) { var has3 = Number(days3[j].getAttribute('data-day')) === day; days3[j].className = has3 ? (days3[j].className.indexOf('current') < 0 ? days3[j].className + ' current' : days3[j].className) : days3[j].className.replace(' current', ''); } }
   }
   function requestJson(path, done) {
-    var xhr = new XMLHttpRequest(), finished = false; xhr.open('GET', path, true); xhr.setRequestHeader('Cache-Control', 'no-cache'); xhr.timeout = 15000;
-    function finish(err, value) { if (finished) return; finished = true; done(err, value); }
+    var xhr = new XMLHttpRequest(), finished = false, startedAt = new Date().getTime(), endpoint = String(path || '').split('?')[0];
+    xhr.open('GET', path, true); xhr.setRequestHeader('Cache-Control', 'no-cache'); xhr.timeout = 30000;
+    function finish(err, value) {
+      if (finished) return; finished = true;
+      recordClientEvent('request', { endpoint: endpoint, ok: !err, status: xhr.status || 0, durationMs: new Date().getTime() - startedAt, error: err ? String(err.message || err).slice(0, 80) : '' });
+      done(err, value);
+    }
     xhr.onreadystatechange = function () { if (xhr.readyState === 4) { if (xhr.status >= 200 && xhr.status < 300) { try { finish(null, JSON.parse(xhr.responseText)); } catch (e) { finish(e); } } else finish(new Error('request failed')); } };
     xhr.ontimeout = function () { finish(new Error('request timeout')); };
     xhr.send(null);
@@ -341,10 +416,12 @@
     glucoseTrend.className = offline ? 'trend offline' : 'trend';
     glucoseTrend.setAttribute('aria-label', offline ? 'нет связи' : 'тенденция глюкозы');
     if (offline) {
-      glucoseValue.textContent = '??'; glucoseValue.className = 'offline-reading';
+      var fallback = latestData && latestData.current ? String(latestData.current.value) : String(glucoseValue.textContent || '');
+      var hasFallback = fallback && fallback !== '??' && fallback !== 'undefined';
+      glucoseValue.textContent = hasFallback ? fallback : '??'; glucoseValue.className = hasFallback ? 'offline-reading stale-reading' : 'offline-reading';
       glucoseTrend.setAttribute('data-trend', 'offline');
-      if (glucoseValue2) { glucoseValue2.textContent = '??'; glucoseValue2.className = 'offline-reading'; }
-      if (glucoseText2) { glucoseText2.textContent = '??'; glucoseText2.className = 'trend-dial-value offline-reading'; }
+      if (glucoseValue2) { glucoseValue2.textContent = hasFallback ? fallback : '??'; glucoseValue2.className = hasFallback ? 'offline-reading stale-reading' : 'offline-reading'; }
+      if (glucoseText2) { glucoseText2.textContent = hasFallback ? fallback : '??'; glucoseText2.className = hasFallback ? 'trend-dial-value offline-reading stale-reading' : 'trend-dial-value offline-reading'; }
       if (trendStop2) trendStop2.style.display = 'block';
     } else {
       glucoseValue.className = '';
@@ -367,7 +444,7 @@
       glucoseValue2.textContent = String(data.current.value); if (glucoseText2) glucoseText2.textContent = String(data.current.value);
       glucoseTrend2.setAttribute('aria-label', arrow[1]); document.getElementById('trendArrow2').setAttribute('transform', 'rotate(' + arrow[0] + ',100,100)');
     }
-    setGlucoseOffline(false); latestData = data; renderChart(data);
+    latestData = data; setGlucoseOffline(false); renderChart(data);
     if (!cached) { var d = moscowDate(); updatedLabel.textContent = pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()); }
   }
   function applyWeatherData(data) {
@@ -398,13 +475,18 @@
     glucosePollTimer = window.setTimeout(loadGlucose, wait);
   }
   function loadGlucose() {
-    requestJson('/api/glucose', function (err, data) {
+    requestJson('/api/glucose?client=' + new Date().getTime(), function (err, data) {
       if (err || !data || !data.current) {
-        updatedLabel.textContent = 'нет связи'; setGlucoseOffline(true); if (latestData) renderChart(latestData);
+        updatedLabel.textContent = 'нет связи'; setGlucoseOffline(true); recordClientEvent('glucose-unavailable', { reason: err ? String(err.message || err).slice(0, 80) : 'empty-response' }); if (latestData) renderChart(latestData);
         scheduleGlucosePoll(15000); return;
       }
       writeStoredJson('glucoseDashboard.glucose', data);
-    applyGlucoseData(data, !!data.cached);
+    applyGlucoseData(data, !!data.cached || !!data.refreshError);
+    if (data.refreshError || data.stale) {
+      updatedLabel.textContent = 'нет связи';
+      setGlucoseOffline(true);
+      recordClientEvent('glucose-stale', { refreshError: !!data.refreshError, ageMs: data.latestTime ? Math.max(0, new Date().getTime() - Number(data.latestTime)) : null });
+    }
     var nextDelay = data.nextPollMs;
     if (Number(data.latestTime) > 0 && Number(data.estimatedIntervalMs) > 0) {
       nextDelay = Number(data.latestTime) + Number(data.estimatedIntervalMs) + 1000 - new Date().getTime();
@@ -425,7 +507,7 @@
   window.addEventListener('pageshow', scheduleViewportFit);
   window.addEventListener('focus', scheduleViewportFit);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) scheduleViewportFit(); });
-  updateClock(); setupDashboardSwitching(); restoreStoredData(); setupOfflineSupport(); setInterval(updateClock, 1000); if (!latestData) renderChart({ points: [] }); loadGlucose(); setInterval(function () { renderChart(latestData || { points: [] }); }, 1000); loadWeather(); setInterval(loadWeather, 600000); checkForUpdate(); setInterval(checkForUpdate, 60000);
+  updateClock(); setupDashboardSwitching(); restoreStoredData(); setupOfflineSupport(); startClientDiagnostics(); setInterval(updateClock, 1000); if (!latestData) renderChart({ points: [] }); loadGlucose(); setInterval(function () { renderChart(latestData || { points: [] }); }, 1000); loadWeather(); setInterval(loadWeather, 600000); checkForUpdate(); setInterval(checkForUpdate, 60000);
   var buttons = document.querySelectorAll('.period');
   for (var b = 0; b < buttons.length; b++) (function (button) { button.addEventListener('click', function () { for (var j = 0; j < buttons.length; j++) buttons[j].classList.remove('active'); button.classList.add('active'); selectedHours = Number(button.getAttribute('data-hours')); if (latestData) renderChart(latestData); }); })(buttons[b]);
 }());

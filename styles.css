@@ -2164,3 +2164,146 @@ body { position: relative; }
 .old-ios-safari .dashboard-third[data-orientation="landscape"] .clock-numbers {
   font-size: 24px !important;
 }
+
+/* Responsive geometry pass (2026-12-25).  These rules are intentionally at
+   the end of the cascade: the legacy layout above remains the fallback, while
+   this pass gives both modern and old iPad Safari the same anchors. */
+.dashboard-third[data-orientation="landscape"] > .clock-card {
+  padding: 8px !important;
+}
+.dashboard-third[data-orientation="landscape"] > .clock-card .clock-content {
+  justify-content: center !important;
+  align-items: center !important;
+  gap: 8px !important;
+}
+.dashboard-third[data-orientation="landscape"] > .clock-card .clock {
+  width: 340px !important;
+  height: 340px !important;
+  max-width: calc(100% - 8px) !important;
+  max-height: calc(100% - 8px) !important;
+  margin: 0 auto !important;
+}
+.dashboard-third[data-orientation="landscape"] > .weather-card {
+  padding: 14px 16px !important;
+  min-width: 0 !important;
+}
+.dashboard-third[data-orientation="landscape"] > .weather-card .weather-head {
+  position: absolute !important;
+  left: 16px !important;
+  right: 16px !important;
+  top: 12px !important;
+  bottom: 12px !important;
+  height: auto !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  min-width: 0 !important;
+}
+.dashboard-third[data-orientation="landscape"] > .weather-card .weather-head > div:first-child {
+  flex: 1 1 38% !important;
+  min-width: 0 !important;
+  height: auto !important;
+}
+.dashboard-third[data-orientation="landscape"] > .weather-card .temperature {
+  margin-top: 0 !important;
+  font-size: 4.4rem !important;
+  line-height: .9 !important;
+  white-space: nowrap !important;
+}
+.dashboard-third[data-orientation="landscape"] > .weather-card .condition {
+  position: static !important;
+  margin-top: 5px !important;
+  white-space: nowrap !important;
+}
+.dashboard-third[data-orientation="landscape"] > .weather-card .weather-icon {
+  flex: 0 0 82px !important;
+  width: 82px !important;
+  height: 64px !important;
+  transform: scale(.78) !important;
+  transform-origin: center center !important;
+  margin-left: 6px !important;
+}
+.dashboard-third[data-orientation="landscape"] > .weather-card .weather-meta {
+  position: absolute !important;
+  left: 40% !important;
+  right: 94px !important;
+  top: 50% !important;
+  bottom: auto !important;
+  transform: translateY(-50%) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  min-width: 0 !important;
+}
+.dashboard-third[data-orientation="landscape"] > .weather-card .weather-meta > div {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: baseline !important;
+  gap: 12px !important;
+  margin: 0 !important;
+  min-width: 0 !important;
+}
+.dashboard-third[data-orientation="landscape"] > .weather-card .weather-meta small {
+  flex: 0 0 92px !important;
+  min-width: 0 !important;
+  text-align: right !important;
+  font-size: .72rem !important;
+  white-space: nowrap !important;
+}
+.dashboard-third[data-orientation="landscape"] > .weather-card .weather-meta strong {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  text-align: left !important;
+  font-size: 1.16rem !important;
+  white-space: nowrap !important;
+}
+
+/* Square-ish landscape screens need the icon out of the narrow data column. */
+.dashboard-third[data-orientation="landscape"][data-layout="compact"] > .weather-card .weather-head {
+  bottom: 56px !important;
+  align-items: flex-start !important;
+}
+.dashboard-third[data-orientation="landscape"][data-layout="compact"] > .weather-card .weather-icon {
+  position: absolute !important;
+  left: 22% !important;
+  top: 52px !important;
+  margin: 0 !important;
+}
+.dashboard-third[data-orientation="landscape"][data-layout="compact"] > .weather-card .weather-meta {
+  left: 42% !important;
+  right: 12px !important;
+  top: auto !important;
+  bottom: 14px !important;
+  transform: none !important;
+  gap: 5px !important;
+}
+.dashboard-third[data-orientation="landscape"][data-layout="compact"] > .weather-card .weather-meta small {
+  flex-basis: 84px !important;
+}
+
+/* Old Safari does not support gap consistently, so preserve the same rhythm
+   with margins and keep the clock inside its card instead of clipping it. */
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .clock-card .clock {
+  width: 340px !important;
+  height: 340px !important;
+  max-width: calc(100% - 8px) !important;
+  max-height: calc(100% - 8px) !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .weather-card .weather-meta > div {
+  margin-bottom: 8px !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .weather-card .weather-meta > div:last-child {
+  margin-bottom: 0 !important;
+}
+
+/* A stale reading remains useful context: show the last number crossed out,
+   rather than replacing it with an unexplained empty placeholder. */
+.stale-reading {
+  text-decoration: line-through !important;
+  text-decoration-thickness: .09em !important;
+  text-decoration-color: rgba(215, 189, 121, .86) !important;
+  opacity: .78 !important;
+}
