@@ -1065,6 +1065,18 @@ body { position: relative; }
   box-sizing: border-box !important;
   overflow: hidden !important;
 }
+.dashboard-third[data-orientation="landscape"] > .weather-card {
+  grid-column: 2 !important;
+  grid-row: 1 !important;
+}
+.dashboard-third[data-orientation="landscape"] > .date-card {
+  grid-column: 2 !important;
+  grid-row: 2 !important;
+}
+.dashboard-third[data-orientation="landscape"] > .glucose {
+  grid-column: 1 / span 2 !important;
+  grid-row: 3 !important;
+}
 .old-ios-safari .dashboard-third[data-orientation="landscape"] > .clock-card,
 .old-ios-safari .dashboard-third[data-orientation="landscape"] > .weather-card,
 .old-ios-safari .dashboard-third[data-orientation="landscape"] > .glucose {
@@ -1605,6 +1617,41 @@ body { position: relative; }
 }
 .old-ios-safari .dashboard-third[data-orientation="landscape"] > .weather-card .weather-meta > div:last-child {
   margin-bottom: 0 !important;
+}
+
+/* FINAL GRID PLACEMENT OVERRIDES */
+.dashboard-third[data-orientation="landscape"] > .clock-card { grid-area: 1 / 1 / span 2 / 2 !important; }
+.dashboard-third[data-orientation="landscape"] > .weather-card { grid-area: 1 / 2 / 2 / 3 !important; }
+.dashboard-third[data-orientation="landscape"] > .date-card { grid-area: 2 / 2 / 3 / 3 !important; }
+.dashboard-third[data-orientation="landscape"] > .glucose { grid-area: 3 / 1 / 4 / 3 !important; }
+
+/* Final landscape placement: keep the clock left, weather/date right, glucose full width. */
+.dashboard-third[data-orientation="landscape"] > .clock-card {
+  grid-area: 1 / 1 / span 2 / 2 !important;
+}
+.dashboard-third[data-orientation="landscape"] > .weather-card {
+  grid-area: 1 / 2 / 2 / 3 !important;
+}
+.dashboard-third[data-orientation="landscape"] > .date-card {
+  grid-area: 2 / 2 / 3 / 3 !important;
+}
+.dashboard-third[data-orientation="landscape"] > .glucose {
+  grid-area: 3 / 1 / 4 / 3 !important;
+}
+
+/* Final landscape placement: keep the clock left, weather/date right, glucose full width.
+   This must be last because older Safari compatibility rules also set grid-area. */
+.dashboard-third[data-orientation="landscape"] > .clock-card {
+  grid-area: 1 / 1 / span 2 / 2 !important;
+}
+.dashboard-third[data-orientation="landscape"] > .weather-card {
+  grid-area: 1 / 2 / 2 / 3 !important;
+}
+.dashboard-third[data-orientation="landscape"] > .date-card {
+  grid-area: 2 / 2 / 3 / 3 !important;
+}
+.dashboard-third[data-orientation="landscape"] > .glucose {
+  grid-area: 3 / 1 / 4 / 3 !important;
 }
 .old-ios-safari .dashboard-third[data-orientation="landscape"] > .weather-card .weather-meta small {
   flex-basis: auto !important;
@@ -2306,4 +2353,215 @@ body { position: relative; }
   text-decoration-thickness: .09em !important;
   text-decoration-color: rgba(215, 189, 121, .86) !important;
   opacity: .78 !important;
+}
+
+/* Final geometry correction (2026-12-25).  Keep the third dashboard's clock
+   square at every aspect ratio and give weather three non-overlapping slots:
+   temperature, metrics, and icon.  This intentionally comes last because the
+   file contains legacy iPad fallbacks from earlier dashboard revisions. */
+.dashboard-third[data-orientation="landscape"] {
+  grid-template-columns: minmax(0, .96fr) minmax(0, 1.04fr) !important;
+  grid-template-rows: minmax(0, 1.12fr) minmax(0, .81fr) minmax(0, 1.17fr) !important;
+  gap: 12px !important;
+}
+.dashboard-third[data-orientation="landscape"] > .clock-card {
+  grid-column: 1 !important;
+  grid-row: 1 / span 2 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 10px !important;
+  overflow: hidden !important;
+}
+.dashboard-third[data-orientation="landscape"] > .clock-card .clock-content {
+  width: 100% !important;
+  height: 100% !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  flex: 1 1 auto !important;
+}
+.dashboard-third[data-orientation="landscape"] > .clock-card .clock {
+  box-sizing: border-box !important;
+  flex: 0 0 320px !important;
+  width: 320px !important;
+  height: 320px !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  max-width: calc(100% - 12px) !important;
+  max-height: calc(100% - 12px) !important;
+  aspect-ratio: 1 / 1 !important;
+  margin: 0 !important;
+}
+.dashboard-third[data-orientation="landscape"] > .clock-card .clock-svg {
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+/* Weather is a three-column composition.  Positioning the slots rather than
+   relying on flex distribution prevents a negative temperature or a long
+   label from pushing the icon into the values on older iPads. */
+.dashboard-third[data-orientation="landscape"] > .weather-card {
+  position: relative !important;
+  padding: 10px 12px !important;
+  overflow: hidden !important;
+}
+.dashboard-third[data-orientation="landscape"] > .weather-card .weather-head {
+  position: absolute !important;
+  inset: 0 !important;
+  display: block !important;
+  height: auto !important;
+}
+.dashboard-third[data-orientation="landscape"] > .weather-card .weather-head > div:first-child {
+  position: absolute !important;
+  left: 12px !important;
+  top: 50% !important;
+  width: 30% !important;
+  height: auto !important;
+  transform: translateY(-50%) !important;
+}
+.dashboard-third[data-orientation="landscape"] > .weather-card .card-label,
+.dashboard-third[data-orientation="landscape"] > .weather-card .condition {
+  display: none !important;
+}
+.dashboard-third[data-orientation="landscape"] > .weather-card .temperature {
+  margin: 0 !important;
+  font-size: 4.4rem !important;
+  line-height: .86 !important;
+  white-space: nowrap !important;
+}
+.dashboard-third[data-orientation="landscape"] > .weather-card .weather-icon {
+  position: absolute !important;
+  right: 8px !important;
+  top: 50% !important;
+  width: 92px !important;
+  height: 70px !important;
+  margin: 0 !important;
+  transform: translateY(-50%) scale(.76) !important;
+  transform-origin: center center !important;
+}
+.dashboard-third[data-orientation="landscape"] > .weather-card .weather-meta {
+  position: absolute !important;
+  left: 32% !important;
+  right: 100px !important;
+  top: 50% !important;
+  bottom: auto !important;
+  width: auto !important;
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 7px !important;
+  transform: translateY(-50%) !important;
+}
+.dashboard-third[data-orientation="landscape"] > .weather-card .weather-meta > div {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: baseline !important;
+  gap: 10px !important;
+  margin: 0 !important;
+  min-width: 0 !important;
+  white-space: nowrap !important;
+}
+.dashboard-third[data-orientation="landscape"] > .weather-card .weather-meta small {
+  flex: 0 0 92px !important;
+  margin: 0 !important;
+  text-align: right !important;
+  font-size: .68rem !important;
+  white-space: nowrap !important;
+}
+.dashboard-third[data-orientation="landscape"] > .weather-card .weather-meta strong {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  text-align: left !important;
+  font-size: 1.12rem !important;
+  white-space: nowrap !important;
+}
+
+/* On square-ish landscape screens the icon gets its own slot below the
+   temperature; the facts remain a clean right-hand column. */
+.dashboard-third[data-orientation="landscape"][data-layout="compact"] > .weather-card .weather-icon {
+  left: 25% !important;
+  right: auto !important;
+  top: 24px !important;
+  transform: scale(.64) !important;
+}
+.dashboard-third[data-orientation="landscape"][data-layout="compact"] > .weather-card .weather-meta {
+  left: 48% !important;
+  right: 10px !important;
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+  gap: 6px !important;
+}
+.dashboard-third[data-orientation="landscape"][data-layout="compact"] > .weather-card .weather-meta small {
+  flex-basis: 78px !important;
+  font-size: .63rem !important;
+}
+.dashboard-third[data-orientation="landscape"][data-layout="compact"] > .weather-card .weather-meta strong {
+  font-size: 1rem !important;
+}
+
+/* The block-flow fallback uses the same proportions without Grid. */
+.old-ios-safari .dashboard-third[data-orientation="landscape"] {
+  display: block !important;
+  height: calc(100vh - 12px) !important;
+  padding: 12px 12px 8px !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .clock-card {
+  float: left !important;
+  width: calc(44% - 6px) !important;
+  height: calc(56% - 6px) !important;
+  padding: 10px !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .weather-card {
+  float: right !important;
+  width: calc(56% - 6px) !important;
+  height: calc(42% - 6px) !important;
+  padding: 10px 12px !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .date-card {
+  float: right !important;
+  clear: none !important;
+  width: calc(56% - 6px) !important;
+  height: calc(14% - 6px) !important;
+  margin: 8px 0 0 !important;
+  padding: 6px 12px !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .glucose {
+  float: none !important;
+  clear: both !important;
+  width: 100% !important;
+  height: calc(44% - 6px) !important;
+  margin: 8px 0 0 !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .clock-card .clock {
+  flex: 0 0 320px !important;
+  width: 320px !important;
+  height: 320px !important;
+  max-width: calc(100% - 12px) !important;
+  max-height: calc(100% - 12px) !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .weather-card .weather-head {
+  position: absolute !important;
+  left: 0 !important;
+  right: 0 !important;
+  top: 0 !important;
+  bottom: 0 !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .weather-card .weather-meta {
+  left: 48% !important;
+  right: 10px !important;
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .weather-card .weather-meta > div {
+  margin: 0 0 6px !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .weather-card .weather-meta > div:last-child {
+  margin-bottom: 0 !important;
 }

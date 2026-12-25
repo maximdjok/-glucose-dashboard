@@ -257,6 +257,41 @@
     if (second) { second.setAttribute('data-orientation', landscape ? 'landscape' : 'portrait'); second.setAttribute('data-layout', compactLandscape ? 'compact' : 'roomy'); second.style.width = baseW + 'px'; second.style.height = baseH + 'px'; second.style.left = dashboard.style.left; second.style.top = dashboard.style.top; second.style.webkitTransform = transform; second.style.transform = transform; }
     var third = document.querySelector('.dashboard-third');
     if (third) { third.setAttribute('data-orientation', landscape ? 'landscape' : 'portrait'); third.setAttribute('data-layout', compactLandscape ? 'compact' : 'roomy'); third.style.width = baseW + 'px'; third.style.height = baseH + 'px'; third.style.left = dashboard.style.left; third.style.top = dashboard.style.top; third.style.webkitTransform = transform; third.style.transform = transform; }
+    /* Keep the landscape composition deterministic even when a cached or old
+       Safari stylesheet contains a previous grid-area override. Inline grid
+       placement is intentional here: it only affects dashboard 3 and leaves
+       the other layouts untouched. */
+    if (third && landscape) {
+      var clockCardPlacement = third.querySelector('.clock-card');
+      var weatherCardPlacement = third.querySelector('.weather-card');
+      var dateCardPlacement = third.querySelector('.date-card');
+      var glucosePlacement = third.querySelector('.glucose');
+      if (clockCardPlacement) clockCardPlacement.style.setProperty('grid-area', '1 / 1 / span 2 / 2', 'important');
+      if (weatherCardPlacement) weatherCardPlacement.style.setProperty('grid-area', '1 / 2 / 2 / 3', 'important');
+      if (dateCardPlacement) dateCardPlacement.style.setProperty('grid-area', '2 / 2 / 3 / 3', 'important');
+      if (glucosePlacement) glucosePlacement.style.setProperty('grid-area', '3 / 1 / 4 / 3', 'important');
+    }
+    /* The clock is a deliberately square object.  Legacy Safari can shrink a
+       flex item horizontally while leaving its height untouched, so size it
+       from the actual card after the viewport composition has settled. */
+    if (third && third.style.display !== 'none') {
+      var clockCard = third.querySelector('.clock-card');
+      var clockFace = third.querySelector('.clock-card .clock');
+      if (clockCard && clockFace && clockCard.getBoundingClientRect) {
+        var cardRect = clockCard.getBoundingClientRect();
+        var ratio = scale || 1;
+        var usableWidth = cardRect.width / ratio - 24;
+        var usableHeight = cardRect.height / ratio - 24;
+        var clockSize = Math.floor(Math.min(usableWidth, usableHeight, landscape ? 340 : 390));
+        if (clockSize > 120) {
+          clockFace.style.setProperty('width', clockSize + 'px', 'important');
+          clockFace.style.setProperty('height', clockSize + 'px', 'important');
+          clockFace.style.setProperty('max-width', 'none', 'important');
+          clockFace.style.setProperty('max-height', 'none', 'important');
+          clockFace.style.setProperty('flex', '0 0 ' + clockSize + 'px', 'important');
+        }
+      }
+    }
     var detailsBase = landscape ? Math.max(190, Math.min(230, Math.round(baseH * .34))) : 480;
     var details = dashboard.querySelector('.details');
     if (details) details.style.flexBasis = detailsBase + 'px';
@@ -495,7 +530,7 @@
     });
   }
   function loadWeather() { requestJson('/api/weather', function (err, data) { if (err || !data) return; writeStoredJson('glucoseDashboard.weather', data); applyWeatherData(data); }); }
-  function switchDashboard(index) { var target = Number(index); if (isNaN(target)) target = currentDashboard; currentDashboard = Math.max(0, Math.min(2, target)); var first = dashboardFirst, second = document.querySelector('.dashboard-second'), third = dashboardThird, dots = document.querySelectorAll('.dashboard-dot'); if (first) { first.style.display = currentDashboard === 0 ? (gridSupported ? 'flex' : 'block') : 'none'; first.setAttribute('aria-hidden', currentDashboard === 0 ? 'false' : 'true'); } if (second) { second.style.display = currentDashboard === 1 ? (gridSupported ? 'grid' : 'block') : 'none'; second.setAttribute('aria-hidden', currentDashboard === 1 ? 'false' : 'true'); } if (third) { third.style.display = currentDashboard === 2 ? (gridSupported ? 'grid' : 'block') : 'none'; third.setAttribute('aria-hidden', currentDashboard === 2 ? 'false' : 'true'); } for (var i = 0; i < dots.length; i++) dots[i].className = 'dashboard-dot' + (i === currentDashboard ? ' active' : ''); try { window.localStorage.setItem('dashboardIndex', String(currentDashboard)); } catch (e) {} }
+  function switchDashboard(index) { var target = Number(index); if (isNaN(target)) target = currentDashboard; currentDashboard = Math.max(0, Math.min(2, target)); var first = dashboardFirst, second = document.querySelector('.dashboard-second'), third = dashboardThird, dots = document.querySelectorAll('.dashboard-dot'); if (first) { first.style.display = currentDashboard === 0 ? (gridSupported ? 'flex' : 'block') : 'none'; first.setAttribute('aria-hidden', currentDashboard === 0 ? 'false' : 'true'); } if (second) { second.style.display = currentDashboard === 1 ? (gridSupported ? 'grid' : 'block') : 'none'; second.setAttribute('aria-hidden', currentDashboard === 1 ? 'false' : 'true'); } if (third) { third.style.display = currentDashboard === 2 ? (gridSupported ? 'grid' : 'block') : 'none'; third.setAttribute('aria-hidden', currentDashboard === 2 ? 'false' : 'true'); } for (var i = 0; i < dots.length; i++) dots[i].className = 'dashboard-dot' + (i === currentDashboard ? ' active' : ''); try { window.localStorage.setItem('dashboardIndex', String(currentDashboard)); } catch (e) {} window.setTimeout(function () { fitViewport(); }, 0); }
   function setupDashboardSwitching() { var dots = document.querySelectorAll('.dashboard-dot'), i; for (i = 0; i < dots.length; i++) (function (dot) { dot.addEventListener('click', function () { switchDashboard(Number(dot.getAttribute('data-dashboard'))); }); })(dots[i]); document.addEventListener('keydown', function (e) { if (e.keyCode === 37 || e.keyCode === 39) switchDashboard(currentDashboard + (e.keyCode === 39 ? 1 : -1)); }); var startX = null; document.addEventListener('touchstart', function (e) { if (e.touches && e.touches.length) startX = e.touches[0].clientX; }, false); document.addEventListener('touchend', function (e) { if (startX === null || !e.changedTouches || !e.changedTouches.length) return; var dx = e.changedTouches[0].clientX - startX; startX = null; if (Math.abs(dx) > 45) switchDashboard(currentDashboard + (dx < 0 ? 1 : -1)); }, false); var saved = null; try { saved = Number(window.localStorage.getItem('dashboardIndex')); } catch (e) {} /* Old Safari starts in the first view, but a saved/selected third view remains available. */ switchDashboard(isNaN(saved) ? 0 : saved); }
   function setupOfflineSupport() {
     if (!('serviceWorker' in navigator)) return;
