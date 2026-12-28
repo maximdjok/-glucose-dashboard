@@ -1,6 +1,6 @@
 /* ES5-style client code for older Safari/iPad browsers. */
 (function () {
-  var APP_VERSION = '2026-12-28-rollback-old-ios1';
+  var APP_VERSION = '2026-12-29-ui-fix1';
   var hourHand = document.getElementById('hourHand');
   var minuteHand = document.getElementById('minuteHand');
   var secondHand = document.getElementById('secondHand');
@@ -433,8 +433,13 @@
           legacyCard(clockCardPlacement, '0', 'calc(38% + 12px)', '100%', 'calc(37% - 12px)');
           legacyCard(glucosePlacement, '0', 'auto', '100%', 'calc(25% - 6px)');
         } else {
-          legacyCard(weatherCardPlacement, '0', '0', half, 'calc(43% - 6px)');
-          legacyCard(dateCardPlacement, '0', 'calc(43% + 6px)', half, 'calc(17% - 6px)');
+          /* The weather card used to consume 43% of the canvas while the
+             calendar got only 17%.  On the compact iPad canvas that made the
+             cloud collide with the temperature and left the date unreadable.
+             Keep the clock/glucose split intact, but give the date a real
+             reading band: 34% weather + 26% date = the same 60% upper column. */
+          legacyCard(weatherCardPlacement, '0', '0', half, 'calc(34% - 6px)');
+          legacyCard(dateCardPlacement, '0', 'calc(34% + 6px)', half, 'calc(26% - 6px)');
           legacyCard(clockCardPlacement, 'auto', '0', half, 'calc(60% - 6px)');
           if (clockCardPlacement) clockCardPlacement.style.setProperty('right', '0', 'important');
           legacyCard(glucosePlacement, '0', 'auto', '100%', 'calc(40% - 6px)');

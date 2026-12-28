@@ -33,3 +33,32 @@ body { min-height:100%; }
   .date-copy { display:block; margin:0; text-align:center; }
   .live { float:none; display:block; margin-top:8px; }
 }
+
+/* Small final polish for iOS 9 Safari's block-flow fallback. */
+.old-ios-safari .weather-head { position:relative; min-height:128px; }
+.old-ios-safari .weather-head > div:first-child { position:relative; z-index:2; }
+.old-ios-safari .weather-icon {
+  position:absolute;
+  left:8px;
+  right:auto;
+  bottom:2px;
+  float:none;
+  width:82px;
+  height:64px;
+  z-index:1;
+  transform:scale(.48);
+  -webkit-transform:scale(.48);
+  transform-origin:bottom left;
+  -webkit-transform-origin:bottom left;
+}
+.old-ios-safari .date-card { min-height:132px; }
+.old-ios-safari .date-card .date-copy { margin:0; text-align:center; }
+.old-ios-safari .date-card .week { margin-top:8px; }
+.old-ios-safari .date-card .week span { border:0; border-radius:999px; }
+.old-ios-safari .date-card .week span.current {
+  color:#e2f5e5;
+  background:rgba(120,169,130,.22);
+  box-shadow:inset 0 0 0 1px rgba(173,222,181,.72);
+}
+.old-ios-safari .glucose { min-height:260px; }
+.old-ios-safari .glucose .chart { height:180px; }

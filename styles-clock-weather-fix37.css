@@ -3254,3 +3254,199 @@ body { position: relative; }
   flex: none !important; min-width: 0 !important; text-align: left !important;
   white-space: nowrap !important; font-size: 1.12rem !important;
 }
+
+/* UI correction 2026-12-29.
+   This is intentionally a short, final override block.  The historical
+   compatibility passes above remain available, but these rules define the
+   visual contract for the single live dashboard: a compact weather card, a
+   readable date band, a non-colliding weather icon, and a plot that uses the
+   full glucose card instead of leaving an empty lower strip. */
+.dashboard-third[data-orientation="landscape"] > .weather-card {
+  overflow: hidden !important;
+}
+.dashboard-third[data-orientation="landscape"] > .weather-card .weather-head {
+  position: absolute !important;
+  inset: 0 !important;
+  display: block !important;
+  height: auto !important;
+}
+.dashboard-third[data-orientation="landscape"] > .weather-card .weather-head > div:first-child {
+  position: absolute !important;
+  left: 16px !important;
+  top: 10px !important;
+  width: 34% !important;
+  height: auto !important;
+  z-index: 2 !important;
+}
+.dashboard-third[data-orientation="landscape"] > .weather-card .temperature {
+  margin: 0 !important;
+  font-size: 3.8rem !important;
+  line-height: .9 !important;
+  white-space: nowrap !important;
+}
+.dashboard-third[data-orientation="landscape"] > .weather-card .weather-icon {
+  position: absolute !important;
+  left: 14px !important;
+  right: auto !important;
+  top: auto !important;
+  bottom: 5px !important;
+  width: 92px !important;
+  height: 72px !important;
+  z-index: 1 !important;
+  transform: scale(.48) !important;
+  transform-origin: bottom left !important;
+}
+.dashboard-third[data-orientation="landscape"] > .weather-card .weather-meta {
+  left: 45% !important;
+  right: 12px !important;
+  top: 50% !important;
+  bottom: auto !important;
+  transform: translateY(-50%) !important;
+  gap: 6px !important;
+}
+.dashboard-third[data-orientation="landscape"] > .weather-card .weather-meta > div {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto !important;
+  align-items: baseline !important;
+  column-gap: 8px !important;
+}
+.dashboard-third[data-orientation="landscape"] > .weather-card .weather-meta small {
+  text-align: right !important;
+  font-size: .64rem !important;
+}
+.dashboard-third[data-orientation="landscape"] > .weather-card .weather-meta strong {
+  text-align: left !important;
+  font-size: 1.08rem !important;
+}
+
+.dashboard-third[data-orientation="landscape"] > .date-card {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 10px 16px !important;
+}
+.dashboard-third[data-orientation="landscape"] > .date-card .date-copy {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 100% !important;
+  gap: 7px !important;
+  margin: 0 !important;
+}
+.dashboard-third[data-orientation="landscape"] > .date-card .date-copy strong {
+  margin: 0 !important;
+  font-size: 2.45rem !important;
+  line-height: 1 !important;
+  letter-spacing: -.03em !important;
+}
+.dashboard-third[data-orientation="landscape"] > .date-card .week {
+  display: flex !important;
+  width: 300px !important;
+  max-width: 100% !important;
+  gap: 2px !important;
+}
+.dashboard-third[data-orientation="landscape"] > .date-card .week span {
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+  padding: 5px 3px !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  font-size: .78rem !important;
+  line-height: 1 !important;
+}
+.dashboard-third > .date-card .week span.current,
+.dashboard-third > .date-card .week span.weekend.current {
+  border: 0 !important;
+  border-radius: 999px !important;
+  color: #e2f5e5 !important;
+  background: rgba(120,169,130,.22) !important;
+  box-shadow: inset 0 0 0 1px rgba(173,222,181,.72) !important;
+}
+
+.dashboard-third[data-orientation="landscape"] > .glucose {
+  align-items: stretch !important;
+  padding: 12px 14px !important;
+}
+.dashboard-third[data-orientation="landscape"] > .glucose .chart-wrap {
+  display: flex !important;
+  flex: 1 1 auto !important;
+  flex-direction: column !important;
+  justify-content: center !important;
+  align-self: stretch !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  margin-right: 12px !important;
+}
+.dashboard-third[data-orientation="landscape"] > .glucose .chart-plot {
+  flex: 0 0 180px !important;
+  height: 180px !important;
+  min-height: 180px !important;
+  align-items: stretch !important;
+}
+.dashboard-third[data-orientation="landscape"] > .glucose .chart {
+  flex: 1 1 auto !important;
+  width: auto !important;
+  height: 180px !important;
+  min-height: 180px !important;
+}
+.dashboard-third[data-orientation="landscape"] > .glucose .times {
+  flex: 0 0 18px !important;
+  height: 18px !important;
+}
+.dashboard-third[data-orientation="landscape"] > .glucose .glucose-copy {
+  align-self: stretch !important;
+  justify-content: center !important;
+}
+
+/* Square-ish/short landscape windows need the same hierarchy without letting
+   the cloud climb into the temperature line. */
+.dashboard-third[data-layout="compact"][data-orientation="landscape"] > .weather-card .weather-icon {
+  left: 12px !important;
+  bottom: 3px !important;
+  transform: scale(.40) !important;
+}
+.dashboard-third[data-layout="compact"][data-orientation="landscape"] > .weather-card .temperature {
+  font-size: 3.25rem !important;
+}
+.dashboard-third[data-layout="compact"][data-orientation="landscape"] > .glucose .chart-plot,
+.dashboard-third[data-layout="compact"][data-orientation="landscape"] > .glucose .chart {
+  flex-basis: 150px !important;
+  height: 150px !important;
+  min-height: 150px !important;
+}
+
+/* The block-flow fallback is used by iOS 9 Safari when the modern sheet is
+   intentionally disabled.  Keep its calendar and weather proportions in
+   sync with the canvas path above. */
+.old-ios-safari .dashboard-third .weather-card {
+  min-height: 180px !important;
+}
+.old-ios-safari .dashboard-third .date-card {
+  min-height: 132px !important;
+  display: block !important;
+}
+.old-ios-safari .dashboard-third .date-card .date-copy {
+  display: block !important;
+  margin: 0 !important;
+  text-align: center !important;
+}
+.old-ios-safari .dashboard-third .date-card .week {
+  display: block !important;
+  width: 100% !important;
+  margin-top: 8px !important;
+}
+.old-ios-safari .dashboard-third .date-card .week span {
+  display: inline-block !important;
+  width: 13% !important;
+  margin: 0 1% !important;
+  padding: 5px 0 !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+}
+.old-ios-safari .dashboard-third .date-card .week span.current {
+  color: #e2f5e5 !important;
+  background: rgba(120,169,130,.22) !important;
+  box-shadow: inset 0 0 0 1px rgba(173,222,181,.72) !important;
+}
