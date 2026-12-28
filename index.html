@@ -16,7 +16,7 @@
   <link rel="manifest" href="manifest.webmanifest?v=icon8">
   <!-- Mark legacy iPad Safari before any external stylesheet is parsed. The
        old engines need the block-flow skin, not the scaled composition canvas. -->
-  <script>(function(d,n){var u=n.userAgent||'';if(/(?:iPad|iPhone|iPod)/i.test(u)&&/(?:OS|CPU OS) (?:5|6|7|8|9|10)_/i.test(u)&&/Safari/i.test(u)&&!/CriOS|FxiOS|EdgiOS/i.test(u)){d.documentElement.className+=' old-ios-safari';}}(document,navigator));</script>
+  <script>(function(d,n,w){var u=n.userAgent||'',legacy=/(?:iPad|iPhone|iPod)/i.test(u)&&/(?:OS|CPU OS) (?:5|6|7|8|9|10)_/i.test(u)&&/Safari/i.test(u)&&!/CriOS|FxiOS|EdgiOS/i.test(u);if(legacy){d.documentElement.className+=' old-ios-safari';if(w.location&&/(?:^|\.)vercel\.app$/i.test(w.location.hostname||'')){w.location.replace('https://glucose-dashboard-moscow.linedghat1024.chatgpt.site/');}}}(document,navigator,window));</script>
   <!-- Paint the only live panel before any enhancement script runs. This is
        intentionally plain CSS so cached/slow old Safari cannot show a blank
        page while JavaScript is starting. -->
