@@ -1,10 +1,10 @@
 /* Network-first navigation with a cached shell for offline reopening. */
-var SHELL_CACHE = 'glucose-dashboard-shell-2026-12-25-responsive-diagnostics1';
+var SHELL_CACHE = 'glucose-dashboard-shell-2026-12-28-cycle3-weather-layout11-ios-paint-safe';
 var SHELL = [
   '/',
   '/index.html',
   '/legacy.css',
-  '/styles.css?v=design-rhythm34',
+  '/styles.css?v=cycle3-weather-layout11-ios-paint-safe',
   '/app.js?v=diagnostics1',
   '/manifest.webmanifest',
   '/icon.svg?v=monitor1',

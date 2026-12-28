@@ -1,4 +1,4 @@
-const APP_VERSION = '2026-12-25-responsive-diagnostics1';
+const APP_VERSION = '2026-12-28-cycle3-weather-layout11-ios-paint-safe';
 const DISCOVERY_INTERVAL_MS = 1000;
 const DEFAULT_INTERVAL_MS = 5 * 60 * 1000;
 const MIN_INTERVAL_MS = 60 * 1000;
@@ -6,6 +6,9 @@ const MAX_INTERVAL_MS = 15 * 60 * 1000;
 const FIRST_RETRY_INTERVAL_MS = 15 * 1000;
 const BACKOFF_INTERVAL_MS = 60 * 1000;
 const GLUCOSE_CACHE_KEY = new Request('https://glucose-dashboard-cache.internal/api/glucose');
+const GLUCOSE_HISTORY_KEY = 'glucose-history-v1';
+const HISTORY_WINDOW_MS = 24 * 60 * 60 * 1000;
+const STALE_AFTER_MS = 15 * 60 * 1000;
 
 // Shared by requests handled by the same warm Worker isolate. This keeps all
 // open dashboards on one Gluroo poller instead of one poller per device.
@@ -18,6 +21,7 @@ const glucoseState = {
   phase: 'discovery',
   nextFetchAt: 0,
   missedRefreshes: 0,
+  historyPoints: [],
   inFlight: null
 };
 
@@ -62,6 +66,21 @@ async function storeClientLog(request, env) {
     console.log('client-log', value);
   }
   return clientLogResponse(204);
+}
+
+async function storeServerLog(env, type, detail) {
+  if (!env.CLIENT_LOGS || typeof env.CLIENT_LOGS.put !== 'function') return;
+  const safe = {
+    type: String(type || 'server-event').slice(0, 80),
+    at: Date.now(),
+    detail: detail && typeof detail === 'object' ? detail : {}
+  };
+  try {
+    const key = `server-log:${safe.at}:${crypto.randomUUID()}`;
+    await env.CLIENT_LOGS.put(key, JSON.stringify(safe), { expirationTtl: 60 * 60 * 24 * 30 });
+  } catch (error) {
+    // Diagnostics must never make the glucose response fail.
+  }
 }
 
 function median(values) {
@@ -116,8 +135,11 @@ function scheduleAfterRefresh(now, latestChanged, inferredInterval) {
 }
 
 function responsePayload(now, cached, refreshError) {
+  const latestTime = Number(glucoseState.latestTime || 0);
+  const stale = !latestTime || now - latestTime > STALE_AFTER_MS;
   return {
     ...glucoseState.payload,
+    stale,
     cached: !!cached,
     refreshError: !!refreshError,
     serverNow: now,
@@ -130,18 +152,91 @@ function responsePayload(now, cached, refreshError) {
   };
 }
 
+function normalisePoints(points, now) {
+  const byTime = new Map();
+  for (const point of Array.isArray(points) ? points : []) {
+    const time = Number(point && point.time);
+    const value = Number(point && point.value);
+    if (!Number.isFinite(time) || time < now - HISTORY_WINDOW_MS || time > now + 5 * 60 * 1000) continue;
+    if (!Number.isFinite(value)) continue;
+    byTime.set(time, { value, time, direction: point.direction || null });
+  }
+  return [...byTime.values()].sort((a, b) => a.time - b.time);
+}
+
+function mergePoints(oldPoints, newPoints, now) {
+  return normalisePoints([...(Array.isArray(oldPoints) ? oldPoints : []), ...(Array.isArray(newPoints) ? newPoints : [])], now);
+}
+
+function makeNoDataPayload(now, reason) {
+  const points = glucoseState.historyPoints || [];
+  const last = points.at(-1);
+  glucoseState.payload = {
+    current: last ? { value: last.value, unit: 'mg/dL', direction: last.direction || '→' } : { value: null, unit: 'mg/dL', direction: null, noData: true },
+    points,
+    noData: !last,
+    noDataReason: reason || 'upstream-unavailable',
+    stale: true
+  };
+  glucoseState.fetchedAt = now;
+  glucoseState.phase = 'discovery';
+  glucoseState.nextFetchAt = now + (points.length ? BACKOFF_INTERVAL_MS : FIRST_RETRY_INTERVAL_MS);
+}
+
+async function restorePersistentHistory(env, now) {
+  if (!env.GLUCOSE_CACHE || typeof env.GLUCOSE_CACHE.get !== 'function') return false;
+  try {
+    const data = await env.GLUCOSE_CACHE.get(GLUCOSE_HISTORY_KEY, 'json');
+    if (!data || !Array.isArray(data.points)) return false;
+    const points = normalisePoints(data.points, now);
+    glucoseState.historyPoints = points;
+    glucoseState.latestTime = Number(data.latestTime || (points.at(-1) && points.at(-1).time) || 0);
+    glucoseState.fetchedAt = Number(data.fetchedAt || now);
+    glucoseState.intervalMs = Number(data.estimatedIntervalMs || 0);
+    glucoseState.phase = data.pollPhase || (glucoseState.intervalMs ? 'scheduled' : 'discovery');
+    glucoseState.nextFetchAt = Number(data.nextPollAt) || now;
+    const last = points.at(-1);
+    glucoseState.payload = {
+      current: last ? { value: last.value, unit: 'mg/dL', direction: last.direction || '→' } : { value: null, unit: 'mg/dL', direction: null, noData: true },
+      points,
+      noData: !last,
+      stale: !last || now - last.time > STALE_AFTER_MS
+    };
+    return true;
+  } catch (error) {
+    return false;
+  }
+}
+
+async function persistHistory(env, now) {
+  if (!env.GLUCOSE_CACHE || typeof env.GLUCOSE_CACHE.put !== 'function') return;
+  const points = normalisePoints(glucoseState.historyPoints, now);
+  glucoseState.historyPoints = points;
+  const value = {
+    points,
+    latestTime: glucoseState.latestTime,
+    fetchedAt: glucoseState.fetchedAt,
+    estimatedIntervalMs: glucoseState.intervalMs || null,
+    nextPollAt: glucoseState.nextFetchAt,
+    pollPhase: glucoseState.phase
+  };
+  await env.GLUCOSE_CACHE.put(GLUCOSE_HISTORY_KEY, JSON.stringify(value), { expirationTtl: 3 * 24 * 60 * 60 });
+}
+
 async function restoreSharedCache(now) {
   try {
     const hit = await caches.default.match(GLUCOSE_CACHE_KEY);
     if (!hit) return false;
     const data = await hit.json();
-    if (!data || !data.current || !Array.isArray(data.points) || Number(data.nextPollAt) <= now) return false;
-    glucoseState.payload = { current: data.current, points: data.points, stale: !!data.stale };
-    glucoseState.latestTime = Number(data.latestTime || data.current.time || 0);
+    if (!data || !data.current || !Array.isArray(data.points)) return false;
+    const points = normalisePoints(data.points, now);
+    glucoseState.historyPoints = points;
+    glucoseState.payload = { current: data.current, points, noData: !!data.noData, stale: !!data.stale || Number(data.nextPollAt) <= now };
+    glucoseState.latestTime = Number(data.latestTime || (points.at(-1) && points.at(-1).time) || 0);
     glucoseState.fetchedAt = Number(data.fetchedAt || now);
     glucoseState.intervalMs = Number(data.estimatedIntervalMs || 0);
     glucoseState.phase = data.pollPhase || (glucoseState.intervalMs ? 'scheduled' : 'discovery');
-    glucoseState.nextFetchAt = Number(data.nextPollAt);
+    glucoseState.nextFetchAt = Number(data.nextPollAt) || now;
     glucoseState.missedRefreshes = 0;
     return true;
   } catch (error) {
@@ -162,10 +257,26 @@ async function writeSharedCache(value) {
 async function fetchGlucoseFromGluroo(env) {
   const headers = { 'api-secret': env.GLUROO_API_SECRET, 'api-secret-token': env.GLUROO_API_TOKEN };
   const apiUrl = `${env.GLUROO_URL.replace(/\/$/, '')}/api/v1/entries.json?count=730`;
-  const response = await fetch(apiUrl, { headers });
-  if (!response.ok) throw new Error('Gluroo API error');
-  const entries = await response.json();
-  const points = entries.filter(e => Number.isFinite(Number(e.sgv ?? e.glucose))).map(e => {
+  const startedAt = Date.now();
+  let response;
+  try {
+    response = await fetch(apiUrl, { headers });
+  } catch (error) {
+    await storeServerLog(env, 'gluroo-fetch-error', { stage: 'network', durationMs: Date.now() - startedAt, error: String(error && error.message || error).slice(0, 120) });
+    throw error;
+  }
+  if (!response.ok) {
+    await storeServerLog(env, 'gluroo-fetch-error', { stage: 'http', status: response.status, durationMs: Date.now() - startedAt });
+    throw new Error('Gluroo API error');
+  }
+  let entries;
+  try {
+    entries = await response.json();
+  } catch (error) {
+    await storeServerLog(env, 'gluroo-fetch-error', { stage: 'json', status: response.status, durationMs: Date.now() - startedAt, error: String(error && error.message || error).slice(0, 120) });
+    throw error;
+  }
+  const fetchedPoints = entries.filter(e => Number.isFinite(Number(e.sgv ?? e.glucose))).map(e => {
     const rawTime = Number(e.date ?? Date.parse(e.dateString ?? ''));
     return {
       value: Number(e.sgv ?? e.glucose),
@@ -173,29 +284,52 @@ async function fetchGlucoseFromGluroo(env) {
       direction: e.direction || e.trend || null
     };
   }).filter(e => Number.isFinite(e.time)).sort((a, b) => a.time - b.time);
+  const now = Date.now();
+  const points = mergePoints(glucoseState.historyPoints, fetchedPoints, now);
   const latest = points.at(-1);
-  if (!latest) throw new Error('No glucose readings');
-  const previous = points.at(-2);
+  if (!latest) {
+    makeNoDataPayload(now, 'gluroo-empty');
+    await persistHistory(env, now);
+    return responsePayload(now, false, false);
+  }
+  const previous = points.length > 1 ? points[points.length - 2] : null;
   const delta = previous ? latest.value - previous.value : 0;
   const direction = latest.direction || (delta > 3 ? '↗' : delta < -3 ? '↘' : '→');
-  const now = Date.now();
   const latestChanged = latest.time > glucoseState.latestTime;
+  const historyChanged = points.length !== glucoseState.historyPoints.length || fetchedPoints.some(point => !glucoseState.historyPoints.some(old => old.time === point.time && old.value === point.value));
+  glucoseState.historyPoints = points;
   glucoseState.payload = {
     current: { value: latest.value, unit: 'mg/dL', direction },
     points,
-    stale: now - Number(latest.time || 0) > 15 * 60 * 1000
+    noData: false,
+    stale: now - Number(latest.time || 0) > STALE_AFTER_MS
   };
   glucoseState.latestTime = latest.time;
   glucoseState.fetchedAt = now;
-  scheduleAfterRefresh(now, latestChanged, estimateInterval(points));
+  scheduleAfterRefresh(now, latestChanged || historyChanged, estimateInterval(points));
   const result = responsePayload(now, false, false);
+  await storeServerLog(env, 'gluroo-fetch-success', {
+    status: response.status,
+    durationMs: Date.now() - startedAt,
+    fetchedCount: fetchedPoints.length,
+    historyCount: points.length,
+    latestTime: latest.time,
+    latestAgeMs: Math.max(0, now - latest.time),
+    stale: !!glucoseState.payload.stale,
+    phase: glucoseState.phase,
+    nextPollMs: result.nextPollMs
+  });
+  await persistHistory(env, now);
   await writeSharedCache(result);
   return result;
 }
 
 async function getGlucose(env) {
   const now = Date.now();
-  if (!glucoseState.payload || now >= glucoseState.nextFetchAt) await restoreSharedCache(now);
+  if (!glucoseState.payload) {
+    await restorePersistentHistory(env, now);
+    if (!glucoseState.payload) await restoreSharedCache(now);
+  }
   if (glucoseState.payload && now < glucoseState.nextFetchAt) {
     return jsonResponse(responsePayload(now, true, false));
   }
@@ -205,7 +339,9 @@ async function getGlucose(env) {
       return jsonResponse(responsePayload(Date.now(), true, false));
     } catch (error) {
       if (glucoseState.payload) return jsonResponse(responsePayload(Date.now(), true, true));
-      return jsonResponse({ error: 'Gluroo connection failed' }, 502);
+      makeNoDataPayload(Date.now(), 'gluroo-connection-failed');
+      await persistHistory(env, Date.now());
+      return jsonResponse(responsePayload(Date.now(), false, true));
     }
   }
   glucoseState.inFlight = fetchGlucoseFromGluroo(env);
@@ -214,7 +350,9 @@ async function getGlucose(env) {
   } catch (error) {
     glucoseState.nextFetchAt = Date.now() + (glucoseState.payload ? BACKOFF_INTERVAL_MS : DISCOVERY_INTERVAL_MS);
     if (glucoseState.payload) return jsonResponse(responsePayload(Date.now(), true, true));
-    return jsonResponse({ error: 'Gluroo connection failed' }, 502);
+    makeNoDataPayload(Date.now(), 'gluroo-connection-failed');
+    await persistHistory(env, Date.now());
+    return jsonResponse(responsePayload(Date.now(), false, true));
   } finally {
     glucoseState.inFlight = null;
   }

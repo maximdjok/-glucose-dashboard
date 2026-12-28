@@ -1,6 +1,6 @@
 /* ES5-style client code for older Safari/iPad browsers. */
 (function () {
-  var APP_VERSION = '2026-12-25-responsive-diagnostics1';
+  var APP_VERSION = '2026-12-28-cycle3-weather-layout11-ios-paint-safe';
   var hourHand = document.getElementById('hourHand');
   var minuteHand = document.getElementById('minuteHand');
   var secondHand = document.getElementById('secondHand');
@@ -39,8 +39,11 @@
   var wakeLockButton = document.getElementById('wakeLockButton');
   var wakeLock = null;
   var glucosePollTimer = null;
-  var dashboardFirst = document.querySelector('body > .dashboard:not(.dashboard-second):not(.dashboard-third)');
+  /* The third composition is now the only live dashboard.  Keep the existing
+     synchronization helpers pointed at it so the older data/update code can
+     continue to run without maintaining duplicate screens. */
   var dashboardThird = document.querySelector('.dashboard-third');
+  var dashboardFirst = dashboardThird;
   var hourHand3 = null, minuteHand3 = null, secondHand3 = null, dateLabel3 = null;
   var temperature3 = null, condition3 = null, feelsLike3 = null, wind3 = null, humidity3 = null;
   var thirdReady = false;
@@ -48,8 +51,10 @@
   var userAgent = navigator.userAgent || '';
   /* iOS 9 Safari can preserve an unknown display value in CSSStyleDeclaration
      even though it cannot render that layout. Never select Grid on that engine. */
-  var oldIosSafari = /(?:iPad|iPhone).*?(?:OS|CPU OS) (?:7|8|9|10)_/i.test(userAgent) &&
+  var oldIosSafari = /(?:iPad|iPhone).*?(?:OS|CPU OS) (?:5|6|7|8|9|10)_/i.test(userAgent) &&
     /Safari/i.test(userAgent) && !/CriOS|FxiOS|EdgiOS/i.test(userAgent);
+  var touchAppleDevice = /(?:iPad|iPhone|iPod)/i.test(userAgent) ||
+    (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1);
   var gridSupported = false;
   (function () {
     if (oldIosSafari) return;
@@ -77,7 +82,12 @@
      actually lay out Grid, including iPad Safari versions with partial Grid
      parsing. This keeps the modern iPhone composition untouched. */
   if (!gridSupported) document.documentElement.className += ' old-ios-safari';
+  // The server retains a rolling 24-hour history. The dashboard starts with
+  // the compact 3-hour view; the period buttons expose the complete 3/6/12/24
+  // hour window without changing what the server stores.
   var selectedHours = 3;
+  var periodOptions = [3, 6, 12, 24];
+  var periodIndex = 0;
   var latestData = null;
   var clientLogId = null;
   var clientLogEvents = [];
@@ -147,9 +157,38 @@
     window.addEventListener('beforeunload', flushClientLogs);
   }
 
+  function recordGlucoseResponse(data) {
+    var now = new Date().getTime();
+    var latestTime = data && Number(data.latestTime);
+    var ageMs = isFinite(latestTime) && latestTime > 0 ? Math.max(0, now - latestTime) : null;
+    var pointCount = data && Array.isArray(data.points) ? data.points.length : 0;
+    recordClientEvent('glucose-response', {
+      ok: !!data,
+      hasCurrent: !!(data && data.current && isFinite(Number(data.current.value))),
+      pointCount: pointCount,
+      latestAgeMs: ageMs,
+      stale: !!(data && data.stale),
+      refreshError: !!(data && data.refreshError),
+      noData: !!(data && data.noData),
+      pollPhase: data && data.pollPhase || '',
+      nextPollMs: data && isFinite(Number(data.nextPollMs)) ? Number(data.nextPollMs) : null,
+      serverClockOffsetMs: data && isFinite(Number(data.serverNow)) ? now - Number(data.serverNow) : null,
+      online: navigator.onLine !== false,
+      visibility: document.visibilityState || (document.hidden ? 'hidden' : 'visible'),
+      layout: collectLayoutSnapshot()
+    });
+    /* A response is the useful diagnostic boundary. Persist it immediately so
+       an old iPad that is later suspended still leaves a causal trace. */
+    window.setTimeout(flushClientLogs, 0);
+  }
+
   function setupThirdDashboard() {
     if (!dashboardFirst || !dashboardThird || thirdReady) return;
-    dashboardThird.innerHTML = dashboardFirst.innerHTML;
+    /* With one live dashboard the two references intentionally point at the
+       same node.  Reassigning innerHTML to itself would reparse the complete
+       SVG/chart tree on old iPads for no benefit, so only clone when a second
+       source dashboard really exists. */
+    if (dashboardFirst !== dashboardThird) dashboardThird.innerHTML = dashboardFirst.innerHTML;
     /* The third screen has its own composition: clock and weather share the
        top row, the calendar gets its own card, and glucose spans the bottom.
        Move the cloned cards out of the first screen's wrapper before layout. */
@@ -213,6 +252,17 @@
   function getViewportBox() {
     var vw = window.innerWidth || document.documentElement.clientWidth || 0;
     var vh = window.innerHeight || document.documentElement.clientHeight || 0;
+    var usedVisualViewport = false;
+    /* Safari's layout viewport can briefly retain the previous orientation.
+       Prefer VisualViewport when available; it describes the area actually
+       painted below the browser chrome and avoids trusting a stale media query. */
+    try {
+      if (window.visualViewport && window.visualViewport.width && window.visualViewport.height) {
+        vw = Math.round(window.visualViewport.width);
+        vh = Math.round(window.visualViewport.height);
+        usedVisualViewport = true;
+      }
+    } catch (e0) {}
     var landscapeHint = false;
     /* Older iPad Safari can restore a page with portrait innerWidth/innerHeight
        while the device is already horizontal. The orientation property and
@@ -226,18 +276,82 @@
         if (window.screen && window.screen.orientation && /landscape/i.test(window.screen.orientation.type || '')) landscapeHint = true;
       } catch (e2) {}
     }
-    if (!landscapeHint && window.matchMedia) {
-      try { landscapeHint = window.matchMedia('(orientation: landscape)').matches; } catch (e3) {}
+    /* Only use the old orientation hint to repair a stale layout viewport.
+       Do not let a stale matchMedia result turn a real phone portrait into a
+       landscape canvas (the failure shown in the iPhone screenshot). */
+    if (!usedVisualViewport && landscapeHint && vw < vh) { var swap = vw; vw = vh; vh = swap; }
+    return { width: vw, height: vh, landscape: vw > vh };
+  }
+
+  /* Keep every SVG clock face geometrically circular.  Older iPad Safari can
+     shrink a flex item on one axis after the viewport is restored, leaving a
+     visibly oval ring even though the SVG viewBox is square.  Size the face
+     from the actual card's smaller dimension after layout, then apply the
+     same pixel size to the SVG itself. */
+  function lockClockGeometry(scale, viewport) {
+    var clocks = document.querySelectorAll('.clock, .second-clock-face'), ratio = scale || 1, i, node, card, rect, size, svg, isSecond;
+    for (i = 0; i < clocks.length; i++) {
+      node = clocks[i];
+      if (!node || !node.getBoundingClientRect) continue;
+      card = node.parentNode;
+      while (card && card !== document.body && String(card.className || '').indexOf('clock-card') < 0 && String(card.className || '').indexOf('second-clock') < 0) card = card.parentNode;
+      if (!card || !card.getBoundingClientRect) continue;
+      rect = card.getBoundingClientRect();
+      if (!rect.width || !rect.height) continue;
+      isSecond = String(node.className || '').indexOf('second-clock-face') >= 0;
+      /* Use almost all of the card's smaller dimension.  The previous 20px
+         inset plus the 340px landscape cap left a visibly small dial on iPad
+         even though the card still had empty space around it. */
+      size = Math.floor(Math.min(rect.width / ratio - (isSecond ? 20 : 8), rect.height / ratio - (isSecond ? 20 : 8), isSecond ? 620 : (viewport && viewport.landscape ? 390 : 410)));
+      if (size < (isSecond ? 120 : 80)) continue;
+      node.style.setProperty('box-sizing', 'border-box', 'important');
+      node.style.setProperty('width', size + 'px', 'important');
+      node.style.setProperty('height', size + 'px', 'important');
+      node.style.setProperty('min-width', size + 'px', 'important');
+      node.style.setProperty('min-height', size + 'px', 'important');
+      node.style.setProperty('max-width', size + 'px', 'important');
+      node.style.setProperty('max-height', size + 'px', 'important');
+      node.style.setProperty('flex', '0 0 ' + size + 'px', 'important');
+      node.style.setProperty('margin-left', 'auto', 'important');
+      node.style.setProperty('margin-right', 'auto', 'important');
+      svg = node.querySelector ? node.querySelector('.clock-svg') : null;
+      if (svg) {
+        svg.style.setProperty('display', 'block', 'important');
+        svg.style.setProperty('width', size + 'px', 'important');
+        svg.style.setProperty('height', size + 'px', 'important');
+      }
     }
-    if (landscapeHint && vw < vh) { var swap = vw; vw = vh; vh = swap; }
-    return { width: vw, height: vh, landscape: landscapeHint || vw > vh };
   }
 
   function fitViewport() {
     var dashboard = document.querySelector('.dashboard');
     var viewport = getViewportBox(), vw = viewport.width, vh = viewport.height;
     if (!dashboard || !vw || !vh) return;
+    /* iOS 5–10 Safari is reliable with normal document flow but not with the
+       scaled absolute canvas used by newer browsers. Keep the legacy skin in
+       flow and avoid writing transform/height inline styles that can leave an
+       older WebKit viewport blank. */
+    if (oldIosSafari) {
+      dashboard.style.display = 'block';
+      dashboard.style.position = 'static';
+      dashboard.style.left = '';
+      dashboard.style.top = '';
+      dashboard.style.width = '';
+      dashboard.style.height = '';
+      dashboard.style.margin = '';
+      dashboard.style.padding = '';
+      dashboard.style.webkitTransform = 'none';
+      dashboard.style.transform = 'none';
+      return;
+    }
     var landscape = viewport.landscape, baseW = landscape ? 800 : 430;
+    /* Some iPads expose a desktop-style Safari user agent and report partial
+       CSS Grid support.  That combination used to leave the glucose card in
+       the first grid track, where it could cover the weather/clock cards.
+       Treat touch iPads as the deterministic legacy canvas in landscape. */
+    var legacyLayout = oldIosSafari || !gridSupported || touchAppleDevice;
+    var legacyLandscape = landscape && legacyLayout;
+    var legacyPortrait = !landscape && legacyLayout;
     var compactLandscape = landscape && (vw / Math.max(1, vh)) < 1.42;
     /* Match the composition canvas to the visible viewport instead of leaving letterbox bands. */
     var baseH = landscape
@@ -256,20 +370,87 @@
     var second = document.querySelector('.dashboard-second');
     if (second) { second.setAttribute('data-orientation', landscape ? 'landscape' : 'portrait'); second.setAttribute('data-layout', compactLandscape ? 'compact' : 'roomy'); second.style.width = baseW + 'px'; second.style.height = baseH + 'px'; second.style.left = dashboard.style.left; second.style.top = dashboard.style.top; second.style.webkitTransform = transform; second.style.transform = transform; }
     var third = document.querySelector('.dashboard-third');
-    if (third) { third.setAttribute('data-orientation', landscape ? 'landscape' : 'portrait'); third.setAttribute('data-layout', compactLandscape ? 'compact' : 'roomy'); third.style.width = baseW + 'px'; third.style.height = baseH + 'px'; third.style.left = dashboard.style.left; third.style.top = dashboard.style.top; third.style.webkitTransform = transform; third.style.transform = transform; }
+    if (third) {
+      third.setAttribute('data-orientation', landscape ? 'landscape' : 'portrait');
+      third.setAttribute('data-layout', compactLandscape ? 'compact' : 'roomy');
+      third.setAttribute('data-legacy-layout', legacyLayout ? 'true' : 'false');
+      third.style.setProperty('width', baseW + 'px', 'important');
+      third.style.setProperty('height', baseH + 'px', 'important');
+      if (legacyLayout) {
+        /* legacy.css deliberately disables transforms for its old block-flow
+           fallback.  The dedicated canvas needs the opposite: one explicit
+           scale, otherwise an 800px scene sits in the corner of a 1024px iPad
+           and leaves the rest of the screen empty. */
+        third.style.setProperty('position', 'absolute', 'important');
+        third.style.setProperty('left', dashboard.style.left, 'important');
+        third.style.setProperty('top', dashboard.style.top, 'important');
+        third.style.setProperty('margin', '0', 'important');
+        third.style.setProperty('padding', '0', 'important');
+        third.style.setProperty('webkitTransform', transform, 'important');
+        third.style.setProperty('-webkit-transform', transform, 'important');
+        third.style.setProperty('transform', transform, 'important');
+      } else {
+        third.style.left = dashboard.style.left; third.style.top = dashboard.style.top;
+        third.style.webkitTransform = transform; third.style.transform = transform;
+      }
+    }
     /* Keep the landscape composition deterministic even when a cached or old
        Safari stylesheet contains a previous grid-area override. Inline grid
        placement is intentional here: it only affects dashboard 3 and leaves
        the other layouts untouched. */
-    if (third && landscape) {
+    if (third && (landscape || legacyPortrait)) {
       var clockCardPlacement = third.querySelector('.clock-card');
       var weatherCardPlacement = third.querySelector('.weather-card');
       var dateCardPlacement = third.querySelector('.date-card');
       var glucosePlacement = third.querySelector('.glucose');
-      if (clockCardPlacement) clockCardPlacement.style.setProperty('grid-area', '1 / 1 / span 2 / 2', 'important');
-      if (weatherCardPlacement) weatherCardPlacement.style.setProperty('grid-area', '1 / 2 / 2 / 3', 'important');
-      if (dateCardPlacement) dateCardPlacement.style.setProperty('grid-area', '2 / 2 / 3 / 3', 'important');
-      if (glucosePlacement) glucosePlacement.style.setProperty('grid-area', '3 / 1 / 4 / 3', 'important');
+      if (legacyLandscape || legacyPortrait) {
+        /* Do not leave any grid-area behind: on partial Grid engines a stale
+           grid-area can still affect an absolutely positioned item. */
+        third.style.setProperty('position', 'relative', 'important');
+        third.style.setProperty('display', 'block', 'important');
+        third.style.setProperty('overflow', 'hidden', 'important');
+        third.style.setProperty('box-sizing', 'border-box', 'important');
+        var half = 'calc(50% - 6px)';
+        function legacyCard(card, left, top, width, height) {
+          if (!card) return;
+          card.style.setProperty('position', 'absolute', 'important');
+          card.style.setProperty('left', left, 'important');
+          card.style.setProperty('right', 'auto', 'important');
+          card.style.setProperty('top', top, 'important');
+          card.style.setProperty('bottom', 'auto', 'important');
+          card.style.setProperty('width', width, 'important');
+          card.style.setProperty('height', height, 'important');
+          card.style.setProperty('min-width', '0', 'important');
+          card.style.setProperty('min-height', '0', 'important');
+          card.style.setProperty('margin', '0', 'important');
+          card.style.setProperty('float', 'none', 'important');
+          card.style.setProperty('grid-area', 'auto', 'important');
+          card.style.setProperty('box-sizing', 'border-box', 'important');
+        }
+        if (legacyPortrait) {
+          legacyCard(weatherCardPlacement, '0', '0', '100%', 'calc(24% - 6px)');
+          legacyCard(dateCardPlacement, '0', 'calc(24% + 6px)', '100%', 'calc(14% - 6px)');
+          legacyCard(clockCardPlacement, '0', 'calc(38% + 12px)', '100%', 'calc(37% - 12px)');
+          legacyCard(glucosePlacement, '0', 'auto', '100%', 'calc(25% - 6px)');
+        } else {
+          legacyCard(weatherCardPlacement, '0', '0', half, 'calc(43% - 6px)');
+          legacyCard(dateCardPlacement, '0', 'calc(43% + 6px)', half, 'calc(17% - 6px)');
+          legacyCard(clockCardPlacement, 'auto', '0', half, 'calc(60% - 6px)');
+          if (clockCardPlacement) clockCardPlacement.style.setProperty('right', '0', 'important');
+          legacyCard(glucosePlacement, '0', 'auto', '100%', 'calc(40% - 6px)');
+        }
+        if (glucosePlacement) glucosePlacement.style.setProperty('bottom', '0', 'important');
+        if (glucosePlacement) {
+          glucosePlacement.style.setProperty('display', 'flex', 'important');
+          glucosePlacement.style.setProperty('flex-direction', 'row', 'important');
+          glucosePlacement.style.setProperty('overflow', 'hidden', 'important');
+        }
+      } else {
+        if (clockCardPlacement) clockCardPlacement.style.setProperty('grid-area', '1 / 2 / span 2 / 3', 'important');
+        if (weatherCardPlacement) weatherCardPlacement.style.setProperty('grid-area', '1 / 1 / 2 / 2', 'important');
+        if (dateCardPlacement) dateCardPlacement.style.setProperty('grid-area', '2 / 1 / 3 / 2', 'important');
+        if (glucosePlacement) glucosePlacement.style.setProperty('grid-area', '3 / 1 / 4 / 3', 'important');
+      }
     }
     /* The clock is a deliberately square object.  Legacy Safari can shrink a
        flex item horizontally while leaving its height untouched, so size it
@@ -282,7 +463,7 @@
         var ratio = scale || 1;
         var usableWidth = cardRect.width / ratio - 24;
         var usableHeight = cardRect.height / ratio - 24;
-        var clockSize = Math.floor(Math.min(usableWidth, usableHeight, landscape ? 340 : 390));
+        var clockSize = Math.floor(Math.min(usableWidth + 16, usableHeight + 16, landscape ? 390 : 410));
         if (clockSize > 120) {
           clockFace.style.setProperty('width', clockSize + 'px', 'important');
           clockFace.style.setProperty('height', clockSize + 'px', 'important');
@@ -301,6 +482,7 @@
       var chartSpace = glucoseBase - (landscape ? 28 + 18 + 14 : 32 + 18 + 14);
       plot.style.height = landscape ? Math.max(96, Math.min(220, chartSpace)) + 'px' : Math.max(92, Math.min(150, Math.round(baseH * .15))) + 'px';
     }
+    lockClockGeometry(scale, viewport);
     recordClientEvent('viewport-fit', { width: Math.round(vw), height: Math.round(vh), orientation: landscape ? 'landscape' : 'portrait', scale: Number(scale.toFixed(3)) });
   }
 
@@ -364,8 +546,37 @@
     });
   }
   function renderChart(data) {
-    var end = new Date().getTime(), start = end - selectedHours * 3600000, points = [], i;
-    if (data && data.points) for (i = 0; i < data.points.length; i++) if (data.points[i].time >= start && data.points[i].time <= end) points.push(data.points[i]);
+    var end = new Date().getTime(), start = end - selectedHours * 3600000, points = [], noDataPoints = [], i, point, value;
+    if (data && data.points) for (i = 0; i < data.points.length; i++) {
+      point = data.points[i];
+      if (point.time < start || point.time > end) continue;
+      value = Number(point.value);
+      if (point.noData || !isFinite(value)) noDataPoints.push(point);
+      else points.push({ value: value, time: Number(point.time), direction: point.direction || null });
+    }
+    // Make delivery gaps explicit. Gluroo can backfill these readings later;
+    // until then the plot shows a visible no-data marker instead of silently
+    // connecting two unrelated samples.
+    if (points.length > 1) {
+      var intervalMs = Number(data && data.estimatedIntervalMs) || 5 * 60 * 1000;
+      var gapLimit = Math.max(intervalMs * 1.5, 10 * 60 * 1000);
+      var gapMarkers = [];
+      for (i = 1; i < points.length; i++) {
+        var gap = points[i].time - points[i - 1].time;
+        if (gap > gapLimit) {
+          var markerTime = points[i - 1].time + intervalMs;
+          while (markerTime < points[i].time && gapMarkers.length < 48) {
+            gapMarkers.push({ time: markerTime, noData: true });
+            markerTime += intervalMs;
+          }
+        }
+      }
+      noDataPoints = noDataPoints.concat(gapMarkers);
+    }
+    /* A connected client must never render an unexplained empty plot.  If the
+       server has no Gluroo readings in the selected window, draw an explicit
+       no-data marker in the middle of the scale. */
+    if (!points.length && !noDataPoints.length) noDataPoints.push({ time: end, noData: true });
     var width = 560, height = 220, dataMin = 80, dataMax = 130;
     for (i = 0; i < points.length; i++) { dataMin = Math.min(dataMin, points[i].value); dataMax = Math.max(dataMax, points[i].value); }
     dataMin = Math.min(dataMin, 80); dataMax = Math.max(dataMax, 130);
@@ -380,8 +591,11 @@
     if (max <= min) max = min + 10;
     function x(t) { return Math.max(0, Math.min(width, ((t - start) / (end - start)) * width)); }
     function y(v) { return Math.max(8, Math.min(height - 8, height - ((v - min) / (max - min)) * height)); }
-    var path = '';
-    for (i = 0; i < points.length; i++) path += (i ? ' L ' : 'M ') + x(points[i].time).toFixed(1) + ' ' + y(points[i].value).toFixed(1);
+    var path = '', pathOpen = false;
+    for (i = 0; i < points.length; i++) {
+      path += (pathOpen ? ' L ' : 'M ') + x(points[i].time).toFixed(1) + ' ' + y(points[i].value).toFixed(1);
+      pathOpen = true;
+    }
     chartArea.setAttribute('d', path ? path + ' L ' + width + ' ' + height + ' L 0 ' + height + ' Z' : '');
     var upperY = y(130), lowerY = y(80);
     if (targetBand) { targetBand.setAttribute('y', upperY.toFixed(1)); targetBand.setAttribute('height', Math.max(0, lowerY - upperY).toFixed(1)); }
@@ -400,6 +614,9 @@
     for (i = 0; i < points.length; i++) {
       var tone = points[i].value < 80 ? 'low' : (points[i].value > 130 ? 'high' : 'good');
       dots += '<circle class="reading-dot ' + tone + '" data-value="' + points[i].value + '" data-time="' + points[i].time + '" cx="' + x(points[i].time).toFixed(1) + '" cy="' + y(points[i].value).toFixed(1) + '" r="5" />';
+    }
+    for (i = 0; i < noDataPoints.length; i++) {
+      dots += '<circle class="reading-dot no-data" data-value="no-data" data-time="' + noDataPoints[i].time + '" cx="' + x(noDataPoints[i].time).toFixed(1) + '" cy="' + y((min + max) / 2).toFixed(1) + '" r="6" />';
     }
     glucoseDots.innerHTML = dots;
     var chartSvg = document.querySelector('.chart');
@@ -427,7 +644,12 @@
     mirrorThirdDashboard();
   }
   function mirrorThirdDashboard() {
-    if (!thirdReady || !dashboardFirst || !dashboardThird) return;
+    // The remaining production layout is a single dashboard.  The old
+    // multi-dashboard build mirrored panel one into panel three; when the
+    // first two panels were removed both references became the same DOM node.
+    // Copying innerHTML back onto that node reparses the SVG after every
+    // render, which drops the generated points/path and leaves a stale chart.
+    if (!thirdReady || !dashboardFirst || !dashboardThird || dashboardFirst === dashboardThird) return;
     var firstChart = dashboardFirst.querySelector('.chart'), thirdChart = dashboardThird.querySelector('.chart');
     var firstTimes = dashboardFirst.querySelector('.times'), thirdTimes = dashboardThird.querySelector('.times');
     var firstCopy = dashboardFirst.querySelector('.glucose-copy'), thirdCopy = dashboardThird.querySelector('.glucose-copy');
@@ -466,8 +688,27 @@
     }
     mirrorThirdDashboard();
   }
+  function showGlucoseNoData(data) {
+    var empty = data || { points: [], current: { value: null, noData: true } };
+    latestData = empty;
+    glucoseValue.textContent = '—';
+    glucoseValue.className = 'no-data-reading';
+    glucoseTrend.className = 'trend no-data';
+    glucoseTrend.setAttribute('data-trend', 'no-data');
+    glucoseTrend.setAttribute('aria-label', 'в Gluroo нет данных');
+    var trendArrow = document.querySelector('#glucoseTrend .trend-arrow');
+    if (trendArrow) { trendArrow.textContent = '•'; trendArrow.setAttribute('data-trend', 'no-data'); }
+    if (glucoseValue2) { glucoseValue2.textContent = '—'; glucoseValue2.className = 'no-data-reading'; }
+    if (glucoseText2) { glucoseText2.textContent = '—'; glucoseText2.className = 'trend-dial-value no-data-reading'; }
+    if (glucoseTrend2) glucoseTrend2.setAttribute('aria-label', 'в Gluroo нет данных');
+    if (trendStop2) trendStop2.style.display = 'block';
+    updatedLabel.textContent = 'нет данных';
+    renderChart(empty);
+    mirrorThirdDashboard();
+  }
   function applyGlucoseData(data, cached) {
-    if (!data || !data.current) return;
+    if (!data) return;
+    if (!data.current || !isFinite(Number(data.current.value))) { showGlucoseNoData(data); return; }
     var direction = trendGlyph(data.current.direction), arrow = trendAngle(data.current.direction);
     glucoseValue.textContent = String(data.current.value);
     if (glucoseUnit) glucoseUnit.textContent = data.current.unit === 'mmol/L' ? 'ммоль/л' : 'мг/дл';
@@ -512,29 +753,68 @@
   function loadGlucose() {
     requestJson('/api/glucose?client=' + new Date().getTime(), function (err, data) {
       if (err || !data || !data.current) {
-        updatedLabel.textContent = 'нет связи'; setGlucoseOffline(true); recordClientEvent('glucose-unavailable', { reason: err ? String(err.message || err).slice(0, 80) : 'empty-response' }); if (latestData) renderChart(latestData);
+        if (latestData && latestData.current && isFinite(Number(latestData.current.value))) { updatedLabel.textContent = 'нет связи'; setGlucoseOffline(true); renderChart(latestData); }
+        else showGlucoseNoData({ points: [], current: { value: null, noData: true } });
+        recordClientEvent('glucose-unavailable', { reason: err ? String(err.message || err).slice(0, 80) : 'empty-response' });
+        window.setTimeout(flushClientLogs, 0);
         scheduleGlucosePoll(15000); return;
       }
       writeStoredJson('glucoseDashboard.glucose', data);
-    applyGlucoseData(data, !!data.cached || !!data.refreshError);
-    if (data.refreshError || data.stale) {
+    recordGlucoseResponse(data);
+    /* `cached` means the shared server cache was reused, not that the reading
+       is stale. Only an explicit refresh error/stale flag should gray out the
+       current reading and show the offline warning. */
+    applyGlucoseData(data, false);
+    var latestAgeMs = data.latestTime ? Math.max(0, new Date().getTime() - Number(data.latestTime)) : Infinity;
+    var materiallyStale = !!data.stale || latestAgeMs > 15 * 60 * 1000;
+    if (materiallyStale) {
       updatedLabel.textContent = 'нет связи';
       setGlucoseOffline(true);
-      recordClientEvent('glucose-stale', { refreshError: !!data.refreshError, ageMs: data.latestTime ? Math.max(0, new Date().getTime() - Number(data.latestTime)) : null });
+      recordClientEvent('glucose-stale', { refreshError: !!data.refreshError, ageMs: isFinite(latestAgeMs) ? latestAgeMs : null });
+    } else if (data.refreshError) {
+      /* Gluroo can miss one refresh while the cached point is still current.
+         Keep the reading and trend usable, but leave a diagnostic trail. */
+      recordClientEvent('glucose-refresh-warning', { ageMs: isFinite(latestAgeMs) ? latestAgeMs : null });
     }
-    var nextDelay = data.nextPollMs;
-    if (Number(data.latestTime) > 0 && Number(data.estimatedIntervalMs) > 0) {
-      nextDelay = Number(data.latestTime) + Number(data.estimatedIntervalMs) + 1000 - new Date().getTime();
+    /* Follow the absolute schedule chosen by the shared worker. This keeps
+       discovery/retry polling fast and lets every client wake just after the
+       expected Dexcom update instead of inventing its own five-minute timer. */
+    var nextDelay = Number(data.nextPollMs);
+    if (!isFinite(nextDelay) || nextDelay <= 0) {
+      nextDelay = Number(data.nextPollAt) - new Date().getTime();
     }
     scheduleGlucosePoll(nextDelay);
     });
   }
   function loadWeather() { requestJson('/api/weather', function (err, data) { if (err || !data) return; writeStoredJson('glucoseDashboard.weather', data); applyWeatherData(data); }); }
-  function switchDashboard(index) { var target = Number(index); if (isNaN(target)) target = currentDashboard; currentDashboard = Math.max(0, Math.min(2, target)); var first = dashboardFirst, second = document.querySelector('.dashboard-second'), third = dashboardThird, dots = document.querySelectorAll('.dashboard-dot'); if (first) { first.style.display = currentDashboard === 0 ? (gridSupported ? 'flex' : 'block') : 'none'; first.setAttribute('aria-hidden', currentDashboard === 0 ? 'false' : 'true'); } if (second) { second.style.display = currentDashboard === 1 ? (gridSupported ? 'grid' : 'block') : 'none'; second.setAttribute('aria-hidden', currentDashboard === 1 ? 'false' : 'true'); } if (third) { third.style.display = currentDashboard === 2 ? (gridSupported ? 'grid' : 'block') : 'none'; third.setAttribute('aria-hidden', currentDashboard === 2 ? 'false' : 'true'); } for (var i = 0; i < dots.length; i++) dots[i].className = 'dashboard-dot' + (i === currentDashboard ? ' active' : ''); try { window.localStorage.setItem('dashboardIndex', String(currentDashboard)); } catch (e) {} window.setTimeout(function () { fitViewport(); }, 0); }
-  function setupDashboardSwitching() { var dots = document.querySelectorAll('.dashboard-dot'), i; for (i = 0; i < dots.length; i++) (function (dot) { dot.addEventListener('click', function () { switchDashboard(Number(dot.getAttribute('data-dashboard'))); }); })(dots[i]); document.addEventListener('keydown', function (e) { if (e.keyCode === 37 || e.keyCode === 39) switchDashboard(currentDashboard + (e.keyCode === 39 ? 1 : -1)); }); var startX = null; document.addEventListener('touchstart', function (e) { if (e.touches && e.touches.length) startX = e.touches[0].clientX; }, false); document.addEventListener('touchend', function (e) { if (startX === null || !e.changedTouches || !e.changedTouches.length) return; var dx = e.changedTouches[0].clientX - startX; startX = null; if (Math.abs(dx) > 45) switchDashboard(currentDashboard + (dx < 0 ? 1 : -1)); }, false); var saved = null; try { saved = Number(window.localStorage.getItem('dashboardIndex')); } catch (e) {} /* Old Safari starts in the first view, but a saved/selected third view remains available. */ switchDashboard(isNaN(saved) ? 0 : saved); }
+  function switchDashboard() {
+    currentDashboard = 2;
+    if (dashboardThird) {
+      /* Apple touch browsers use the deterministic absolute-card composition
+         in both orientations; Grid is only used by engines we have tested. */
+      dashboardThird.style.display = (gridSupported && !touchAppleDevice) ? 'grid' : 'block';
+      dashboardThird.setAttribute('aria-hidden', 'false');
+    }
+    try { window.localStorage.setItem('dashboardIndex', '2'); } catch (e) {}
+    window.setTimeout(function () { fitViewport(); }, 0);
+  }
+  function setupDashboardSwitching() { switchDashboard(); }
   function setupOfflineSupport() {
     if (!('serviceWorker' in navigator)) return;
     try { navigator.serviceWorker.register('/sw.js', { scope: '/' }); } catch (e) {}
+  }
+  /* Let the browser paint the clock, date and cached shell before starting
+     optional work.  requestIdleCallback is not available on older iPads, so
+     the small timeout fallback is intentional and keeps this ES5-friendly. */
+  function afterFirstPaint(fn, delay) {
+    var wait = Number(delay);
+    if (!isFinite(wait) || wait < 0) wait = 0;
+    window.setTimeout(function () {
+      /* A nested timeout after RAF lets one frame actually reach the screen
+         before the first XHR is opened. */
+      if (window.requestAnimationFrame) window.requestAnimationFrame(function () { window.setTimeout(fn, 0); });
+      else fn();
+    }, wait);
   }
   scheduleViewportFit(); setupWakeLock();
   window.addEventListener('resize', scheduleViewportFit);
@@ -542,7 +822,41 @@
   window.addEventListener('pageshow', scheduleViewportFit);
   window.addEventListener('focus', scheduleViewportFit);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) scheduleViewportFit(); });
-  updateClock(); setupDashboardSwitching(); restoreStoredData(); setupOfflineSupport(); startClientDiagnostics(); setInterval(updateClock, 1000); if (!latestData) renderChart({ points: [] }); loadGlucose(); setInterval(function () { renderChart(latestData || { points: [] }); }, 1000); loadWeather(); setInterval(loadWeather, 600000); checkForUpdate(); setInterval(checkForUpdate, 60000);
-  var buttons = document.querySelectorAll('.period');
-  for (var b = 0; b < buttons.length; b++) (function (button) { button.addEventListener('click', function () { for (var j = 0; j < buttons.length; j++) buttons[j].classList.remove('active'); button.classList.add('active'); selectedHours = Number(button.getAttribute('data-hours')); if (latestData) renderChart(latestData); }); })(buttons[b]);
+  updateClock(); setupDashboardSwitching(); restoreStoredData(); setInterval(updateClock, 1000); if (!latestData) renderChart({ points: [] });
+  /* Glucose is the first network task after the initial paint.  Weather and
+     maintenance tasks follow in separate turns so a slow request cannot keep
+     the old iPad from showing the dashboard itself. */
+  afterFirstPaint(function () { loadGlucose(); }, 0);
+  afterFirstPaint(function () { loadWeather(); setInterval(loadWeather, 600000); }, 250);
+  afterFirstPaint(function () {
+    setupOfflineSupport();
+    startClientDiagnostics();
+    checkForUpdate();
+    setInterval(checkForUpdate, 60000);
+  }, 1000);
+  /* The graph itself is the period control.  Keep the old buttons in the DOM
+     only as an internal state mirror for cached markup, but do not expose them
+     to the user: one tap anywhere in the plot advances 3 → 6 → 12 → 24 hours.
+     Using the plot wrapper (rather than both wrapper and SVG) avoids a bubbled
+     double-advance when a dot or the SVG receives the tap. */
+  function setChartPeriod(hours) {
+    var normalized = Number(hours), buttons = document.querySelectorAll('.period');
+    if (!isFinite(normalized) || periodOptions.indexOf(normalized) < 0) normalized = 3;
+    selectedHours = normalized;
+    periodIndex = periodOptions.indexOf(normalized);
+    for (var j = 0; j < buttons.length; j++) buttons[j].classList.toggle('active', Number(buttons[j].getAttribute('data-hours')) === selectedHours);
+    if (latestData) renderChart(latestData);
+  }
+  function cycleChartPeriod() {
+    periodIndex = (periodIndex + 1) % periodOptions.length;
+    setChartPeriod(periodOptions[periodIndex]);
+  }
+  var chartPlots = document.querySelectorAll('.chart-plot');
+  for (var p = 0; p < chartPlots.length; p++) {
+    chartPlots[p].setAttribute('role', 'button');
+    chartPlots[p].setAttribute('aria-label', 'Сменить период графика');
+    chartPlots[p].style.cursor = 'pointer';
+    chartPlots[p].addEventListener('click', cycleChartPeriod);
+  }
+  setChartPeriod(3);
 }());

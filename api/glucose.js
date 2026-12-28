@@ -10,24 +10,29 @@ module.exports = async function (req, res) {
       headers: { 'cache-control': 'no-cache' }
     });
     var data = await response.json();
+    data = data && typeof data === 'object' ? data : {};
     var points = Array.isArray(data.points) ? data.points : [];
-    var times = points.slice(-10).map(function (point) { return Number(point.time); }).filter(function (time) { return isFinite(time); });
-    var deltas = [];
-    for (var i = 1; i < times.length; i += 1) {
-      var delta = times[i] - times[i - 1];
-      if (delta >= 60000 && delta <= 900000) deltas.push(delta);
-    }
-    deltas.sort(function (a, b) { return a - b; });
-    var interval = deltas.length ? deltas[Math.floor(deltas.length / 2)] : 300000;
-    var latestTime = points.length ? Number(points[points.length - 1].time) : 0;
     var now = new Date().getTime();
+    var latestTime = Number(data.latestTime || (points.length ? points[points.length - 1].time : (data.current && data.current.time) || 0));
+    var interval = Number(data.estimatedIntervalMs);
+    if (!isFinite(interval) || interval <= 0) interval = 300000;
+
+    /* Cloudflare is the single Gluroo poller and already returns the shared
+       cache state. Preserve that state through Vercel instead of turning every
+       cache hit into a fresh response (or discarding the retry schedule). */
     data.latestTime = latestTime;
     data.estimatedIntervalMs = interval;
     data.serverNow = now;
-    data.nextPollAt = latestTime > 0 ? latestTime + interval + 1000 : now + interval;
-    data.nextPollMs = Math.max(1000, data.nextPollAt - now);
-    data.pollPhase = 'scheduled';
-    data.cached = false;
+    if (!Number(data.nextPollAt)) {
+      data.nextPollAt = latestTime > 0 ? latestTime + interval + 1000 : now + interval;
+    }
+    data.nextPollMs = Number(data.nextPollMs) > 0
+      ? Math.max(1000, Number(data.nextPollMs))
+      : Math.max(1000, Number(data.nextPollAt) - now);
+    data.pollPhase = data.pollPhase || (latestTime > 0 ? 'scheduled' : 'discovery');
+    data.cached = !!data.cached;
+    data.refreshError = !!data.refreshError;
+    data.stale = !!data.stale;
     var body = JSON.stringify(data);
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0');
     res.setHeader('CDN-Cache-Control', 'no-store');

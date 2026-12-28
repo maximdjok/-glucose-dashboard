@@ -1,8 +1,10 @@
 <!doctype html>
-<html lang="ru" manifest="/offline.appcache">
+<html lang="ru">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
   <meta name="theme-color" content="#101722">
   <title>Монитор глюкозы</title>
   <meta name="application-name" content="Монитор глюкозы">
@@ -12,11 +14,113 @@
   <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png?v=icon8">
   <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=icon8">
   <link rel="manifest" href="manifest.webmanifest?v=icon8">
-  <link rel="stylesheet" href="legacy.css">
-  <link rel="stylesheet" href="styles-clock-weather-fix37.css">
+  <!-- Mark legacy iPad Safari before any external stylesheet is parsed. The
+       old engines need the block-flow skin, not the scaled composition canvas. -->
+  <script>(function(d,n){var u=n.userAgent||'';if(/(?:iPad|iPhone|iPod)/i.test(u)&&/(?:OS|CPU OS) (?:5|6|7|8|9|10)_/i.test(u)&&/Safari/i.test(u)&&!/CriOS|FxiOS|EdgiOS/i.test(u)){d.documentElement.className+=' old-ios-safari';}}(document,navigator));</script>
+  <!-- Paint the only live panel before any enhancement script runs. This is
+       intentionally plain CSS so cached/slow old Safari cannot show a blank
+       page while JavaScript is starting. -->
+  <!--
+    Old iOS Safari can occasionally fail to apply a compressed external
+    stylesheet while still painting the document. Keep a complete, deliberately
+    boring first-paint skin inline. It uses only CSS 2.1-era features; the
+    richer stylesheet below upgrades it on modern browsers.
+  -->
+  <style>
+    html, body { margin:0; padding:0; background:#0c1119; color:#f5f8fb; font-family:Arial, Helvetica, sans-serif; }
+    body { min-height:100%; overflow-x:hidden; }
+    .dashboard-third { display:block; width:94%; max-width:1100px; margin:0 auto; padding:18px 3% 28px; }
+    .details { display:block; margin:0; }
+    .card { display:block; width:100%; margin:0 0 16px; padding:18px; border:1px solid #273444; border-radius:20px; background:#151d29; overflow:hidden; box-sizing:border-box; }
+    .weather-card, .clock-card { min-height:220px; }
+    .weather-head { display:block; min-height:96px; }
+    .weather-head > div { display:inline-block; vertical-align:top; }
+    .card-label { color:#91a0b2; font-size:12px; letter-spacing:1px; }
+    .temperature { margin-top:10px; font-size:72px; line-height:.9; font-weight:bold; }
+    .condition { margin-top:8px; color:#91a0b2; }
+    .weather-icon { float:right; width:92px; height:72px; position:relative; }
+    .weather-icon:before { content:""; position:absolute; right:5px; top:0; width:45px; height:45px; border-radius:50%; background:#f8c861; }
+    .weather-icon span { position:absolute; left:2px; bottom:5px; width:78px; height:34px; border-radius:24px; background:#cbd6df; }
+    .weather-meta { display:block; clear:both; padding-top:14px; margin-top:12px; border-top:1px solid #273444; }
+    .weather-meta div { display:inline-block; width:31%; vertical-align:top; }
+    .weather-meta small { display:block; color:#a7b2bf; font-size:11px; white-space:nowrap; }
+    .weather-meta strong { display:block; font-size:18px; white-space:nowrap; }
+    .clock-content { display:block; text-align:center; }
+    .clock { display:block; width:240px; height:240px; margin:0 auto 12px; position:relative; }
+    .clock-svg { display:block; width:240px; height:240px; }
+    .date-copy { display:block; text-align:center; }
+    .date-copy strong { display:block; font-size:34px; white-space:nowrap; }
+    .week span { display:inline-block; margin:0 2px; padding:4px; font-size:12px; }
+    .glucose { min-height:300px; }
+    .chart-wrap { display:block; width:100%; }
+    .chart { display:block; width:100%; height:220px; }
+    .chart-title { min-height:30px; }
+    .period { display:inline-block; margin-right:4px; padding:4px 8px; }
+    .glucose-copy { display:block; text-align:right; }
+    .reading-row strong { font-size:72px; }
+    .trend { display:inline-block; font-size:36px; }
+    @media (max-width:700px) {
+      .dashboard-third { width:94%; padding:14px 3% 24px; }
+      .clock { width:210px; height:210px; }
+      .clock-svg { width:210px; height:210px; }
+      .temperature { font-size:58px; }
+      .date-copy strong { font-size:30px; }
+    }
+  </style>
+  <link rel="stylesheet" href="legacy.css?v=cycle3-weather-layout11-old-safari">
+  <!-- Do not make iOS 5–10 parse the 126 KB modern sheet at all. The small
+       fallback above is sufficient there; modern engines enable this link in
+       the next inline statement. -->
+  <link id="modernStylesheet" rel="stylesheet" media="not all" href="styles-clock-weather-fix37.css?v=cycle3-weather-layout11-old-safari">
+  <script>(function(d){var l=d.getElementById('modernStylesheet');if(l&&d.documentElement.className.indexOf('old-ios-safari')<0){l.media='all';}}(document));</script>
+  <!-- Last-resort rules are intentionally plain CSS. They are placed after
+       the modern sheet so partially-supported flex/grid declarations cannot
+       move an old iPad's cards off-screen. -->
+  <style>
+    html.old-ios-safari, html.old-ios-safari body { width:100%; height:auto; min-height:100%; overflow:auto; background:#0c1119; }
+    html.old-ios-safari .dashboard-third { display:block !important; position:static !important; left:auto !important; top:auto !important; width:94% !important; height:auto !important; min-height:0 !important; margin:0 auto !important; padding:14px 3% 28px !important; transform:none !important; -webkit-transform:none !important; overflow:visible !important; }
+    html.old-ios-safari .dashboard-third > .details { display:block !important; width:100% !important; margin:0 !important; }
+    html.old-ios-safari .dashboard-third > .details > .card,
+    html.old-ios-safari .dashboard-third > .details > .card + .card,
+    html.old-ios-safari .dashboard-third > .date-card,
+    html.old-ios-safari .dashboard-third > .glucose { display:block !important; position:static !important; float:none !important; width:100% !important; height:auto !important; min-height:0 !important; margin:0 0 12px !important; padding:16px !important; transform:none !important; -webkit-transform:none !important; overflow:hidden !important; box-sizing:border-box !important; }
+    html.old-ios-safari .dashboard-third .clock-content { display:block !important; height:auto !important; text-align:center !important; }
+    html.old-ios-safari .dashboard-third .clock { display:block !important; position:relative !important; width:220px !important; height:220px !important; margin:0 auto 10px !important; }
+    html.old-ios-safari .dashboard-third .clock-svg { display:block !important; width:220px !important; height:220px !important; }
+    html.old-ios-safari .dashboard-third .clock-face { fill:#152131; }
+    html.old-ios-safari .dashboard-third .clock-ring { fill:none; stroke:#647489; stroke-width:2; }
+    html.old-ios-safari .dashboard-third .clock-numbers { fill:#f0f3f5; font-family:Arial, Helvetica, sans-serif; font-size:22px; font-weight:bold; }
+    html.old-ios-safari .dashboard-third .svg-hand { stroke-linecap:round; }
+    html.old-ios-safari .dashboard-third .svg-hour { stroke:#f4f4f5; stroke-width:13; }
+    html.old-ios-safari .dashboard-third .svg-minute { stroke:#f4f4f5; stroke-width:9; }
+    html.old-ios-safari .dashboard-third .svg-second { stroke:#e5a044; stroke-width:3; }
+    html.old-ios-safari .dashboard-third .clock-pin-outer { fill:#182230; stroke:#182230; stroke-width:2; }
+    html.old-ios-safari .dashboard-third .clock-pin { fill:#78a982; }
+    html.old-ios-safari .dashboard-third .date-copy { display:block !important; width:100% !important; text-align:center !important; }
+    html.old-ios-safari .dashboard-third .date-copy strong { display:block !important; font-size:32px !important; line-height:1 !important; white-space:nowrap !important; }
+    html.old-ios-safari .dashboard-third .week { display:block !important; width:100% !important; text-align:center !important; }
+    html.old-ios-safari .dashboard-third .week span { display:inline-block !important; min-width:0 !important; margin:0 2px !important; padding:4px 3px !important; font-size:12px !important; }
+    html.old-ios-safari .dashboard-third .weather-head { display:block !important; min-height:90px !important; }
+    html.old-ios-safari .dashboard-third .weather-head > div { display:inline-block !important; vertical-align:top !important; }
+    html.old-ios-safari .dashboard-third .weather-icon { position:relative !important; float:right !important; left:auto !important; right:auto !important; top:auto !important; bottom:auto !important; width:86px !important; height:68px !important; transform:none !important; -webkit-transform:none !important; }
+    html.old-ios-safari .dashboard-third .weather-meta { display:block !important; clear:both !important; }
+    html.old-ios-safari .dashboard-third .weather-meta div { display:inline-block !important; width:31% !important; vertical-align:top !important; }
+    html.old-ios-safari .dashboard-third > .glucose .chart-wrap { display:block !important; width:100% !important; height:auto !important; margin:0 !important; padding:0 !important; }
+    html.old-ios-safari .dashboard-third > .glucose .chart { display:block !important; width:100% !important; height:180px !important; }
+    html.old-ios-safari .dashboard-third > .glucose .chart .target { fill:#263746; stroke:#647489; stroke-dasharray:4 8; }
+    html.old-ios-safari .dashboard-third > .glucose .chart .reading-dot { stroke:#152131; stroke-width:2; }
+    html.old-ios-safari .dashboard-third > .glucose .chart .reading-dot.good { fill:#78a982; }
+    html.old-ios-safari .dashboard-third > .glucose .chart .reading-dot.low { fill:#d95757; }
+    html.old-ios-safari .dashboard-third > .glucose .chart .reading-dot.high { fill:#d6ad4d; }
+    html.old-ios-safari .dashboard-third > .glucose .glucose-copy { display:block !important; width:100% !important; min-width:0 !important; text-align:right !important; }
+    html.old-ios-safari .dashboard-third > .glucose .reading-row { display:block !important; text-align:right !important; }
+    html.old-ios-safari .dashboard-third > .glucose .reading-row strong { display:inline-block !important; font-size:64px !important; }
+    html.old-ios-safari .dashboard-third > .glucose .trend { display:inline-block !important; width:54px !important; height:54px !important; }
+    html.old-ios-safari .dashboard-dots, html.old-ios-safari .wake-lock-button { display:none !important; }
+  </style>
 </head>
 <body>
-  <main class="dashboard">
+  <main class="dashboard dashboard-third" aria-label="Дешборд" aria-hidden="false">
     <section class="details">
       <article class="card weather-card">
         <div class="weather-head">
@@ -100,47 +204,7 @@
     </section>
 
   </main>
-  <main class="dashboard dashboard-second" aria-label="Второй дешборд" aria-hidden="true">
-    <section class="second-clock card">
-      <div class="second-clock-face">
-        <svg class="clock-svg" viewBox="0 0 240 240" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Московское время">
-          <circle class="clock-face" cx="120" cy="120" r="113"/>
-          <circle class="clock-ring" cx="120" cy="120" r="103"/>
-          <g class="clock-numbers" text-anchor="middle">
-            <text x="120" y="42">12</text><text x="161" y="56">1</text><text x="193" y="87">2</text><text x="202" y="126">3</text>
-            <text x="193" y="165">4</text><text x="161" y="195">5</text><text x="120" y="205">6</text><text x="79" y="195">7</text>
-            <text x="47" y="165">8</text><text x="38" y="126">9</text><text x="47" y="87">10</text><text x="79" y="56">11</text>
-          </g>
-          <g id="hourHand2"><line class="svg-hand svg-hour" x1="120" y1="120" x2="120" y2="75"/></g>
-          <g id="minuteHand2"><line class="svg-hand svg-minute" x1="120" y1="120" x2="120" y2="49"/></g>
-          <g id="secondHand2"><line class="svg-hand svg-second" x1="120" y1="120" x2="120" y2="37"/></g>
-          <circle class="clock-pin-outer" cx="120" cy="120" r="10"/><circle class="clock-pin" cx="120" cy="120" r="5"/>
-        </svg>
-      </div>
-      <div class="second-date" id="date2">—</div>
-    </section>
-    <section class="second-glucose card offline">
-      <div class="second-trend-dial" id="glucoseTrend2" role="img" aria-label="нет связи">
-        <svg viewBox="0 0 200 200" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
-          <circle class="trend-dial-glow" cx="100" cy="100" r="78"/>
-          <circle class="trend-dial-ring" cx="100" cy="100" r="76"/>
-          <circle class="trend-dial-core" cx="100" cy="100" r="70"/>
-          <g id="trendArrow2" class="trend-dial-arrow"><path d="M100 8 L84 43 L116 43 Z"/><path class="trend-dial-arrow-inner" d="M100 19 L91 39 L109 39 Z"/></g>
-          <g id="trendStop2" class="trend-stop2" aria-hidden="true"><polygon points="78,34 122,34 166,78 166,122 122,166 78,166 34,122 34,78"/><text x="100" y="108" text-anchor="middle">STOP</text></g>
-          <text id="glucoseText2" class="trend-dial-value offline-reading" x="100" y="104" text-anchor="middle" dominant-baseline="middle">??</text>
-        </svg>
-      </div>
-      <div class="second-reading" aria-hidden="true"><strong id="glucoseValue2" class="offline-reading">??</strong></div>
-    </section>
-    <section class="second-weather card">
-      <div class="second-widget-label">ПОГОДА · МОСКВА</div>
-      <div class="second-weather-main"><strong id="temperature2">—°</strong><span id="condition2">—</span></div>
-      <div class="second-weather-meta"><span>ОЩУЩАЕТСЯ <b id="feelsLike2">—</b></span><span>ВЕТЕР <b id="wind2">—</b></span><span>ВЛАЖНОСТЬ <b id="humidity2">—</b></span></div>
-    </section>
-  </main>
-  <main class="dashboard dashboard-third" aria-label="Третий дешборд" aria-hidden="true"></main>
   <button id="wakeLockButton" class="wake-lock-button" type="button" aria-label="Не выключать экран" title="Не выключать экран" hidden>☀</button>
-  <nav class="dashboard-dots" aria-label="Переключение дешбордов"><button class="dashboard-dot active" data-dashboard="0" aria-label="Дешборд 1"></button><button class="dashboard-dot" data-dashboard="1" aria-label="Дешборд 2"></button><button class="dashboard-dot" data-dashboard="2" aria-label="Дешборд 3"></button></nav>
   <script src="app-clock-weather-fix37.js"></script>
 </body>
 </html>
