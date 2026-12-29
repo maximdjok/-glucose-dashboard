@@ -1,6 +1,6 @@
 /* ES5-style client code for older Safari/iPad browsers. */
 (function () {
-  var APP_VERSION = '2026-12-28-rollback-old-ios1';
+  var APP_VERSION = '2026-12-29-ui-fix7';
   var hourHand = document.getElementById('hourHand');
   var minuteHand = document.getElementById('minuteHand');
   var secondHand = document.getElementById('secondHand');
@@ -92,6 +92,7 @@
   var clientLogId = null;
   var clientLogEvents = [];
   var clientLogFlushTimer = null;
+  var clientLogDebounceTimer = null;
 
   function getClientLogId() {
     var key = 'glucoseDashboard.clientLogId', value = null;
@@ -148,6 +149,15 @@
       var xhr = new XMLHttpRequest(); xhr.open('POST', '/api/client-log', true); xhr.setRequestHeader('Content-Type', 'application/json'); xhr.send(body);
     } catch (e3) {}
   }
+  function queueClientLogFlush(delay) {
+    if (clientLogDebounceTimer) return;
+    var wait = Number(delay);
+    if (!isFinite(wait) || wait < 0) wait = 30000;
+    clientLogDebounceTimer = window.setTimeout(function () {
+      clientLogDebounceTimer = null;
+      flushClientLogs();
+    }, wait);
+  }
   function startClientDiagnostics() {
     recordClientEvent('session-start', {});
     flushClientLogs();
@@ -164,7 +174,7 @@
     var pointCount = data && Array.isArray(data.points) ? data.points.length : 0;
     recordClientEvent('glucose-response', {
       ok: !!data,
-      hasCurrent: !!(data && data.current && isFinite(Number(data.current.value))),
+      hasCurrent: !!(data && data.current && glucoseNumber(data.current.value) !== null),
       pointCount: pointCount,
       latestAgeMs: ageMs,
       stale: !!(data && data.stale),
@@ -177,9 +187,8 @@
       visibility: document.visibilityState || (document.hidden ? 'hidden' : 'visible'),
       layout: collectLayoutSnapshot()
     });
-    /* A response is the useful diagnostic boundary. Persist it immediately so
-       an old iPad that is later suspended still leaves a causal trace. */
-    window.setTimeout(flushClientLogs, 0);
+    /* Keep normal poll responses in the hourly batch. Immediate writes here
+       made every five-minute glucose refresh consume a KV record. */
   }
 
   function setupThirdDashboard() {
@@ -257,7 +266,10 @@
        Prefer VisualViewport when available; it describes the area actually
        painted below the browser chrome and avoids trusting a stale media query. */
     try {
-      if (window.visualViewport && window.visualViewport.width && window.visualViewport.height) {
+      /* Do not use VisualViewport for old iPad Safari.  On those devices it
+         reports the zoomed CSS viewport (often ~430px wide) instead of the
+         physical tablet canvas, which put the whole dashboard in the corner. */
+      if (!oldIosSafari && window.visualViewport && window.visualViewport.width && window.visualViewport.height) {
         vw = Math.round(window.visualViewport.width);
         vh = Math.round(window.visualViewport.height);
         usedVisualViewport = true;
@@ -280,6 +292,29 @@
        Do not let a stale matchMedia result turn a real phone portrait into a
        landscape canvas (the failure shown in the iPhone screenshot). */
     if (!usedVisualViewport && landscapeHint && vw < vh) { var swap = vw; vw = vh; vh = swap; }
+
+    /* A few iPad Safari builds expose a narrow, zoomed layout viewport even
+       with width=device-width.  Use the oriented screen canvas only when the
+       reported viewport is clearly scaled down; normal Safari and phones keep
+       their actual viewport dimensions. */
+    if (oldIosSafari || touchAppleDevice) {
+      var screenW = 0, screenH = 0, screenLandscape = false;
+      try {
+        screenW = Math.round(window.screen && window.screen.width || 0);
+        screenH = Math.round(window.screen && window.screen.height || 0);
+      } catch (e3) {}
+      if (screenW >= 600 && screenH >= 400) {
+        screenLandscape = landscapeHint || vw > vh;
+        if (screenLandscape && screenW < screenH) { var screenSwap = screenW; screenW = screenH; screenH = screenSwap; }
+        if (!screenLandscape && screenW > screenH) { var screenSwap2 = screenW; screenW = screenH; screenH = screenSwap2; }
+        var widthScale = screenW / Math.max(1, vw);
+        var heightScale = screenH / Math.max(1, vh);
+        if (widthScale > 1.25) {
+          vw = screenW;
+          if (heightScale > 1.25) vh = screenH;
+        }
+      }
+    }
     return { width: vw, height: vh, landscape: vw > vh };
   }
 
@@ -323,25 +358,172 @@
     }
   }
 
+  /* iOS 5–10 Safari is happiest with one plain pixel canvas.  The previous
+     fallback returned before assigning an orientation, so the cards stayed in
+     the first-paint block flow: clock, weather, date, and only then glucose.
+     That was safe from a blank page but unusable in landscape.  Keep the
+     conservative engine (no Grid, no viewport-unit math, no transform) and
+     place the four cards with explicit coordinates instead. */
+  function legacySet(node, property, value) {
+    if (!node || !node.style) return;
+    try { node.style.setProperty(property, String(value), 'important'); }
+    catch (e) { node.style[property] = String(value); }
+  }
+  function fitLegacySafariViewport(viewport) {
+    var dashboard = document.querySelector('.dashboard'), third = dashboardThird || dashboard;
+    if (!dashboard || !third) return;
+    var vw = Math.max(320, Math.round(viewport.width || window.innerWidth || 320));
+    var vh = Math.max(320, Math.round(viewport.height || window.innerHeight || 320));
+    var landscape = vw > vh, pad = landscape ? 8 : 10, gap = 8;
+    var contentW = Math.max(280, vw - pad * 2), contentH = Math.max(280, vh - pad * 2);
+    var weatherCard = third.querySelector('.weather-card');
+    var clockCard = third.querySelector('.clock-card');
+    var dateCard = third.querySelector('.date-card');
+    var glucose = third.querySelector('.glucose');
+    var weatherW, weatherH, dateH, clockW, clockH, glucoseW, glucoseH, glucoseY;
+
+    legacySet(document.documentElement, 'width', '100%');
+    legacySet(document.documentElement, 'height', vh + 'px');
+    legacySet(document.body, 'width', '100%');
+    legacySet(document.body, 'height', vh + 'px');
+    legacySet(document.body, 'min-height', vh + 'px');
+    legacySet(document.body, 'overflow', 'hidden');
+    legacySet(dashboard, 'display', 'block');
+    legacySet(dashboard, 'position', 'relative');
+    legacySet(dashboard, 'left', '0px');
+    legacySet(dashboard, 'top', '0px');
+    legacySet(dashboard, 'width', vw + 'px');
+    legacySet(dashboard, 'height', vh + 'px');
+    legacySet(dashboard, 'min-height', vh + 'px');
+    legacySet(dashboard, 'margin', '0');
+    legacySet(dashboard, 'padding', '0');
+    legacySet(dashboard, 'overflow', 'hidden');
+    legacySet(dashboard, 'transform', 'none');
+    legacySet(dashboard, '-webkit-transform', 'none');
+    third.setAttribute('data-orientation', landscape ? 'landscape' : 'portrait');
+    third.setAttribute('data-layout', landscape && (vw / Math.max(1, vh) < 1.42) ? 'compact' : 'roomy');
+    third.setAttribute('data-legacy-layout', 'true');
+
+    function place(card, left, top, width, height, padding) {
+      if (!card) return;
+      legacySet(card, 'position', 'absolute'); legacySet(card, 'left', left + 'px');
+      legacySet(card, 'right', 'auto'); legacySet(card, 'top', top + 'px');
+      legacySet(card, 'bottom', 'auto'); legacySet(card, 'width', width + 'px');
+      legacySet(card, 'height', height + 'px'); legacySet(card, 'min-width', '0');
+      legacySet(card, 'min-height', '0'); legacySet(card, 'margin', '0');
+      legacySet(card, 'padding', padding + 'px'); legacySet(card, 'display', 'block');
+      legacySet(card, 'float', 'none'); legacySet(card, 'box-sizing', 'border-box');
+      legacySet(card, 'overflow', 'hidden');
+    }
+
+    if (landscape) {
+      var upperH = Math.max(250, Math.round(vh * .58));
+      upperH = Math.min(upperH, Math.max(220, vh - 150));
+      weatherW = Math.round((contentW - gap) * .52);
+      clockW = contentW - gap - weatherW;
+      weatherH = Math.max(132, Math.round(upperH * .56));
+      dateH = Math.max(86, upperH - weatherH - gap);
+      glucoseY = pad + upperH + gap;
+      glucoseW = contentW;
+      glucoseH = Math.max(120, vh - glucoseY - pad);
+      place(weatherCard, pad, pad, weatherW, weatherH, 12);
+      place(dateCard, pad, pad + weatherH + gap, weatherW, dateH, 10);
+      place(clockCard, pad + weatherW + gap, pad, clockW, upperH, 12);
+      place(glucose, pad, glucoseY, glucoseW, glucoseH, 10);
+    } else {
+      weatherW = contentW; clockW = contentW; weatherH = Math.max(132, Math.round(contentH * .21));
+      dateH = Math.max(88, Math.round(contentH * .13));
+      clockH = Math.max(220, Math.round(contentH * .37));
+      glucoseY = pad + weatherH + gap + dateH + gap + clockH + gap;
+      glucoseW = contentW; glucoseH = Math.max(170, vh - glucoseY - pad);
+      place(weatherCard, pad, pad, weatherW, weatherH, 12);
+      place(dateCard, pad, pad + weatherH + gap, contentW, dateH, 10);
+      place(clockCard, pad, pad + weatherH + gap + dateH + gap, contentW, clockH, 12);
+      place(glucose, pad, glucoseY, glucoseW, glucoseH, 10);
+    }
+
+    function styleWeather(card, width, height) {
+      if (!card) return;
+      var head = card.querySelector('.weather-head'), first = head && head.querySelector('div:first-child');
+      var icon = card.querySelector('.weather-icon'), meta = card.querySelector('.weather-meta');
+      if (head) { legacySet(head, 'display', 'block'); legacySet(head, 'position', 'relative'); legacySet(head, 'height', Math.max(80, height - 70) + 'px'); legacySet(head, 'min-height', '0'); }
+      if (first) { legacySet(first, 'position', 'absolute'); legacySet(first, 'left', '0'); legacySet(first, 'top', '0'); legacySet(first, 'width', '48%'); legacySet(first, 'display', 'block'); }
+      var temp = card.querySelector('.temperature');
+      if (temp) { legacySet(temp, 'margin-top', '4px'); legacySet(temp, 'font-size', Math.max(42, Math.min(70, Math.round(height * .28))) + 'px'); legacySet(temp, 'line-height', '.9'); legacySet(temp, 'white-space', 'nowrap'); }
+      var cond = card.querySelector('.condition');
+      if (cond) { legacySet(cond, 'margin-top', '5px'); legacySet(cond, 'font-size', '14px'); legacySet(cond, 'white-space', 'nowrap'); }
+      if (icon) { legacySet(icon, 'position', 'absolute'); legacySet(icon, 'float', 'none'); legacySet(icon, 'left', '0'); legacySet(icon, 'right', 'auto'); legacySet(icon, 'top', 'auto'); legacySet(icon, 'bottom', '0'); legacySet(icon, 'width', '116px'); legacySet(icon, 'height', '88px'); legacySet(icon, 'transform', 'none'); legacySet(icon, '-webkit-transform', 'none'); }
+      if (meta) {
+        legacySet(meta, 'position', 'absolute'); legacySet(meta, 'left', Math.round(width * .50) + 'px');
+        legacySet(meta, 'right', '10px'); legacySet(meta, 'top', Math.max(46, Math.round(height * .28)) + 'px');
+        legacySet(meta, 'bottom', 'auto'); legacySet(meta, 'display', 'block'); legacySet(meta, 'width', 'auto');
+        legacySet(meta, 'margin', '0'); legacySet(meta, 'padding', '0'); legacySet(meta, 'border', '0');
+        legacySet(meta, 'transform', 'none'); legacySet(meta, '-webkit-transform', 'none');
+        var metas = meta.getElementsByTagName('div'), k, small, strong;
+        for (k = 0; k < metas.length; k++) {
+          legacySet(metas[k], 'display', 'block'); legacySet(metas[k], 'width', '100%'); legacySet(metas[k], 'margin', '0 0 7px');
+          /* Reset the modern grid's opposing text alignment. On old Safari
+             that rule leaves the label at the far right and its value at the
+             far left. Keep each fact as one readable label/value row. */
+          small = metas[k].getElementsByTagName('small')[0];
+          strong = metas[k].getElementsByTagName('strong')[0];
+          if (small) { legacySet(small, 'display', 'inline-block'); legacySet(small, 'width', '58%'); legacySet(small, 'text-align', 'left'); legacySet(small, 'vertical-align', 'middle'); legacySet(small, 'white-space', 'nowrap'); }
+          if (strong) { legacySet(strong, 'display', 'inline-block'); legacySet(strong, 'width', '42%'); legacySet(strong, 'text-align', 'right'); legacySet(strong, 'vertical-align', 'middle'); legacySet(strong, 'white-space', 'nowrap'); }
+        }
+      }
+    }
+    styleWeather(weatherCard, weatherW, weatherH);
+
+    if (dateCard) {
+      var copy = dateCard.querySelector('.date-copy'), dateStrong = copy && copy.querySelector('strong'), week = copy && copy.querySelector('.week');
+      if (copy) { legacySet(copy, 'display', 'block'); legacySet(copy, 'width', '100%'); legacySet(copy, 'margin', Math.max(4, Math.round((dateH - 68) / 2)) + 'px 0 0'); legacySet(copy, 'text-align', 'center'); }
+      if (dateStrong) { legacySet(dateStrong, 'display', 'block'); legacySet(dateStrong, 'font-size', Math.max(24, Math.min(44, Math.round(dateH * .34))) + 'px'); legacySet(dateStrong, 'line-height', '1'); legacySet(dateStrong, 'white-space', 'nowrap'); }
+      if (week) {
+        legacySet(week, 'display', 'block'); legacySet(week, 'width', '100%'); legacySet(week, 'margin-top', '8px'); legacySet(week, 'text-align', 'center'); legacySet(week, 'white-space', 'nowrap');
+        var days = week.getElementsByTagName('span'), d;
+        for (d = 0; d < days.length; d++) { legacySet(days[d], 'display', 'inline-block'); legacySet(days[d], 'width', '13%'); legacySet(days[d], 'min-width', '0'); legacySet(days[d], 'margin', '0'); legacySet(days[d], 'padding', '4px 0'); legacySet(days[d], 'font-size', '12px'); legacySet(days[d], 'box-sizing', 'border-box'); }
+      }
+    }
+
+    if (clockCard) {
+      var clockContent = clockCard.querySelector('.clock-content'), face = clockCard.querySelector('.clock'), svg = face && face.querySelector('.clock-svg');
+      var clockSize = Math.max(120, Math.floor(Math.min(clockW - 26, clockH - 26)));
+      if (!landscape) clockSize = Math.max(150, Math.floor(Math.min(clockW - 26, clockH - 26)));
+      if (clockContent) { legacySet(clockContent, 'display', 'block'); legacySet(clockContent, 'height', '100%'); legacySet(clockContent, 'text-align', 'center'); }
+      if (face) { legacySet(face, 'display', 'block'); legacySet(face, 'position', 'relative'); legacySet(face, 'width', clockSize + 'px'); legacySet(face, 'height', clockSize + 'px'); legacySet(face, 'margin', Math.max(0, Math.floor((clockH - clockSize) / 2)) + 'px auto 0'); legacySet(face, 'flex', 'none'); }
+      if (svg) { legacySet(svg, 'display', 'block'); legacySet(svg, 'width', clockSize + 'px'); legacySet(svg, 'height', clockSize + 'px'); }
+    }
+
+    if (glucose) {
+      var chartWrap = glucose.querySelector('.chart-wrap'), chartTitle = glucose.querySelector('.chart-title'), chartPlot = glucose.querySelector('.chart-plot'), yAxis = glucose.querySelector('.chart-y-axis'), chart = glucose.querySelector('.chart'), times = glucose.querySelector('.times'), copy2 = glucose.querySelector('.glucose-copy'), row = glucose.querySelector('.reading-row');
+      var valueW = Math.min(190, Math.max(150, Math.round(glucoseW * .25))), chartW = Math.max(150, glucoseW - valueW - 32), chartH = Math.max(90, glucoseH - 40);
+      if (chartTitle) legacySet(chartTitle, 'display', 'none');
+      if (chartWrap) { legacySet(chartWrap, 'position', 'absolute'); legacySet(chartWrap, 'left', '10px'); legacySet(chartWrap, 'top', '10px'); legacySet(chartWrap, 'width', chartW + 'px'); legacySet(chartWrap, 'height', (glucoseH - 20) + 'px'); legacySet(chartWrap, 'margin', '0'); legacySet(chartWrap, 'padding', '0'); legacySet(chartWrap, 'display', 'block'); legacySet(chartWrap, 'overflow', 'hidden'); }
+      if (chartPlot) { legacySet(chartPlot, 'position', 'relative'); legacySet(chartPlot, 'left', '0'); legacySet(chartPlot, 'top', '0'); legacySet(chartPlot, 'width', chartW + 'px'); legacySet(chartPlot, 'height', chartH + 'px'); legacySet(chartPlot, 'display', 'block'); legacySet(chartPlot, 'overflow', 'hidden'); }
+      if (yAxis) { legacySet(yAxis, 'position', 'absolute'); legacySet(yAxis, 'left', '0'); legacySet(yAxis, 'top', '0'); legacySet(yAxis, 'width', '42px'); legacySet(yAxis, 'height', chartH + 'px'); legacySet(yAxis, 'display', 'block'); }
+      if (chart) { legacySet(chart, 'position', 'absolute'); legacySet(chart, 'left', '42px'); legacySet(chart, 'top', '0'); legacySet(chart, 'width', Math.max(100, chartW - 42) + 'px'); legacySet(chart, 'height', chartH + 'px'); legacySet(chart, 'display', 'block'); legacySet(chart, 'max-width', 'none'); legacySet(chart, 'max-height', 'none'); }
+      if (times) { legacySet(times, 'position', 'absolute'); legacySet(times, 'left', '42px'); legacySet(times, 'right', '0'); legacySet(times, 'bottom', '0'); legacySet(times, 'width', 'auto'); legacySet(times, 'height', '18px'); legacySet(times, 'display', 'block'); }
+      if (copy2) { legacySet(copy2, 'position', 'absolute'); legacySet(copy2, 'left', (glucoseW - valueW - 10) + 'px'); legacySet(copy2, 'right', '10px'); legacySet(copy2, 'top', '0'); legacySet(copy2, 'bottom', '0'); legacySet(copy2, 'width', valueW + 'px'); legacySet(copy2, 'min-width', '0'); legacySet(copy2, 'display', 'block'); legacySet(copy2, 'padding', '0'); legacySet(copy2, 'text-align', 'right'); }
+      var refresh = glucose.querySelector('.refresh-label'), reading = glucose.querySelector('.reading-row'), readingValue = glucose.querySelector('.reading-row strong'), trend = glucose.querySelector('.trend');
+      if (refresh) { legacySet(refresh, 'position', 'absolute'); legacySet(refresh, 'top', '4px'); legacySet(refresh, 'right', '0'); legacySet(refresh, 'display', 'block'); }
+      if (reading) { legacySet(reading, 'position', 'absolute'); legacySet(reading, 'left', '0'); legacySet(reading, 'right', '0'); legacySet(reading, 'top', Math.max(34, Math.round((glucoseH - 76) / 2)) + 'px'); legacySet(reading, 'display', 'block'); legacySet(reading, 'text-align', 'right'); legacySet(reading, 'white-space', 'nowrap'); }
+      if (readingValue) { legacySet(readingValue, 'display', 'inline-block'); legacySet(readingValue, 'font-size', Math.max(42, Math.min(78, Math.round(valueW * .42))) + 'px'); legacySet(readingValue, 'line-height', '.86'); }
+      if (trend) { legacySet(trend, 'display', 'inline-block'); legacySet(trend, 'vertical-align', 'middle'); legacySet(trend, 'width', '50px'); legacySet(trend, 'height', '50px'); legacySet(trend, 'line-height', '50px'); legacySet(trend, 'margin-left', '5px'); }
+      var periods = glucose.querySelector('.periods');
+      if (periods) legacySet(periods, 'display', 'none');
+    }
+    lockClockGeometry(1, viewport);
+    recordClientEvent('legacy-viewport-fit', { width: vw, height: vh, orientation: landscape ? 'landscape' : 'portrait' });
+  }
+
   function fitViewport() {
     var dashboard = document.querySelector('.dashboard');
     var viewport = getViewportBox(), vw = viewport.width, vh = viewport.height;
     if (!dashboard || !vw || !vh) return;
-    /* iOS 5–10 Safari is reliable with normal document flow but not with the
-       scaled absolute canvas used by newer browsers. Keep the legacy skin in
-       flow and avoid writing transform/height inline styles that can leave an
-       older WebKit viewport blank. */
-    if (oldIosSafari) {
-      dashboard.style.display = 'block';
-      dashboard.style.position = 'static';
-      dashboard.style.left = '';
-      dashboard.style.top = '';
-      dashboard.style.width = '';
-      dashboard.style.height = '';
-      dashboard.style.margin = '';
-      dashboard.style.padding = '';
-      dashboard.style.webkitTransform = 'none';
-      dashboard.style.transform = 'none';
+    /* Use the conservative pixel canvas for true old Safari and for an iPad
+       whose desktop-style user agent cannot actually lay out Grid. */
+    if (oldIosSafari || (touchAppleDevice && !gridSupported && Math.max(vw, vh) >= 700)) {
+      fitLegacySafariViewport(viewport);
       return;
     }
     var landscape = viewport.landscape, baseW = landscape ? 800 : 430;
@@ -433,8 +615,13 @@
           legacyCard(clockCardPlacement, '0', 'calc(38% + 12px)', '100%', 'calc(37% - 12px)');
           legacyCard(glucosePlacement, '0', 'auto', '100%', 'calc(25% - 6px)');
         } else {
-          legacyCard(weatherCardPlacement, '0', '0', half, 'calc(43% - 6px)');
-          legacyCard(dateCardPlacement, '0', 'calc(43% + 6px)', half, 'calc(17% - 6px)');
+          /* The weather card used to consume 43% of the canvas while the
+             calendar got only 17%.  On the compact iPad canvas that made the
+             cloud collide with the temperature and left the date unreadable.
+             Keep the clock/glucose split intact, but give the date a real
+             reading band: 34% weather + 26% date = the same 60% upper column. */
+          legacyCard(weatherCardPlacement, '0', '0', half, 'calc(34% - 6px)');
+          legacyCard(dateCardPlacement, '0', 'calc(34% + 6px)', half, 'calc(26% - 6px)');
           legacyCard(clockCardPlacement, 'auto', '0', half, 'calc(60% - 6px)');
           if (clockCardPlacement) clockCardPlacement.style.setProperty('right', '0', 'important');
           legacyCard(glucosePlacement, '0', 'auto', '100%', 'calc(40% - 6px)');
@@ -504,23 +691,31 @@
 
   function pad(n) { return n < 10 ? '0' + n : '' + n; }
   function moscowDate() { return new Date(new Date().getTime() + 3 * 60 * 60 * 1000); }
+  var lastClockMinute = '', lastCalendarDay = '';
   function updateClock() {
     var d = moscowDate(), h = d.getUTCHours(), m = d.getUTCMinutes(), s = d.getUTCSeconds();
-    var hourTransform = 'translateX(-50%) rotate(' + ((h % 12) * 30 + m / 2) + 'deg)';
-    var minuteTransform = 'translateX(-50%) rotate(' + (m * 6 + s / 10) + 'deg)';
-    var secondTransform = 'translateX(-50%) rotate(' + (s * 6) + 'deg)';
-    hourHand.setAttribute('transform', 'rotate(' + ((h % 12) * 30 + m / 2) + ',120,120)');
-    minuteHand.setAttribute('transform', 'rotate(' + (m * 6 + s / 10) + ',120,120)');
+    var minuteKey = h + ':' + m;
+    if (minuteKey !== lastClockMinute) {
+      hourHand.setAttribute('transform', 'rotate(' + ((h % 12) * 30 + m / 2) + ',120,120)');
+      minuteHand.setAttribute('transform', 'rotate(' + (m * 6 + s / 10) + ',120,120)');
+      if (hourHand2) { hourHand2.setAttribute('transform', 'rotate(' + ((h % 12) * 30 + m / 2) + ',120,120)'); minuteHand2.setAttribute('transform', 'rotate(' + (m * 6 + s / 10) + ',120,120)'); }
+      if (hourHand3) { hourHand3.setAttribute('transform', 'rotate(' + ((h % 12) * 30 + m / 2) + ',120,120)'); minuteHand3.setAttribute('transform', 'rotate(' + (m * 6 + s / 10) + ',120,120)'); }
+      lastClockMinute = minuteKey;
+    }
     secondHand.setAttribute('transform', 'rotate(' + (s * 6) + ',120,120)');
-    if (hourHand2) { hourHand2.setAttribute('transform', 'rotate(' + ((h % 12) * 30 + m / 2) + ',120,120)'); minuteHand2.setAttribute('transform', 'rotate(' + (m * 6 + s / 10) + ',120,120)'); secondHand2.setAttribute('transform', 'rotate(' + (s * 6) + ',120,120)'); }
-    if (hourHand3) { hourHand3.setAttribute('transform', 'rotate(' + ((h % 12) * 30 + m / 2) + ',120,120)'); minuteHand3.setAttribute('transform', 'rotate(' + (m * 6 + s / 10) + ',120,120)'); secondHand3.setAttribute('transform', 'rotate(' + (s * 6) + ',120,120)'); }
+    if (secondHand2) secondHand2.setAttribute('transform', 'rotate(' + (s * 6) + ',120,120)');
+    if (secondHand3) secondHand3.setAttribute('transform', 'rotate(' + (s * 6) + ',120,120)');
     var months = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
-    dateLabel.textContent = d.getUTCDate() + ' ' + months[d.getUTCMonth()];
-    if (dateLabel2) dateLabel2.textContent = d.getUTCDate() + ' ' + months[d.getUTCMonth()];
-    if (dateLabel3) dateLabel3.textContent = d.getUTCDate() + ' ' + months[d.getUTCMonth()];
-    var day = d.getUTCDay(), days = document.querySelectorAll('#week span');
-    for (var i = 0; i < days.length; i++) { var has = Number(days[i].getAttribute('data-day')) === day; days[i].className = has ? (days[i].className.indexOf('current') < 0 ? days[i].className + ' current' : days[i].className) : days[i].className.replace(' current', ''); }
-    if (dashboardThird) { var days3 = dashboardThird.querySelectorAll('#week span'); for (var j = 0; j < days3.length; j++) { var has3 = Number(days3[j].getAttribute('data-day')) === day; days3[j].className = has3 ? (days3[j].className.indexOf('current') < 0 ? days3[j].className + ' current' : days3[j].className) : days3[j].className.replace(' current', ''); } }
+    var calendarKey = d.getUTCFullYear() + '-' + d.getUTCMonth() + '-' + d.getUTCDate();
+    if (calendarKey !== lastCalendarDay) {
+      dateLabel.textContent = d.getUTCDate() + ' ' + months[d.getUTCMonth()];
+      if (dateLabel2) dateLabel2.textContent = d.getUTCDate() + ' ' + months[d.getUTCMonth()];
+      if (dateLabel3) dateLabel3.textContent = d.getUTCDate() + ' ' + months[d.getUTCMonth()];
+      var day = d.getUTCDay(), days = document.querySelectorAll('#week span');
+      for (var i = 0; i < days.length; i++) { var has = Number(days[i].getAttribute('data-day')) === day; days[i].className = has ? (days[i].className.indexOf('current') < 0 ? days[i].className + ' current' : days[i].className) : days[i].className.replace(' current', ''); }
+      if (dashboardThird) { var days3 = dashboardThird.querySelectorAll('#week span'); for (var j = 0; j < days3.length; j++) { var has3 = Number(days3[j].getAttribute('data-day')) === day; days3[j].className = has3 ? (days3[j].className.indexOf('current') < 0 ? days3[j].className + ' current' : days3[j].className) : days3[j].className.replace(' current', ''); } }
+      lastCalendarDay = calendarKey;
+    }
   }
   function requestJson(path, done) {
     var xhr = new XMLHttpRequest(), finished = false, startedAt = new Date().getTime(), endpoint = String(path || '').split('?')[0];
@@ -539,6 +734,45 @@
   }
   function writeStoredJson(key, value) {
     try { window.localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
+  }
+  function glucoseNumber(value) {
+    if (value === null || typeof value === 'undefined' || value === '') return null;
+    var number = Number(value);
+    return isFinite(number) ? number : null;
+  }
+  /* Some old iPad sessions receive a valid history payload while the worker is
+     warming up and its `current` field is temporarily null.  The history is
+     still authoritative: recover the newest numeric point before the UI
+     decides that glucose is unavailable.  This also makes a cached response
+     from an older API version usable after a deploy. */
+  function newestGlucosePoint(data) {
+    var points = data && data.points, newest = null, i, point, value, time;
+    if (!points || typeof points.length !== 'number') return null;
+    for (i = 0; i < points.length; i++) {
+      point = points[i] || {};
+      value = glucoseNumber(point.value); time = Number(point.time);
+      if (value === null || !isFinite(time) || point.noData) continue;
+      if (!newest || time > newest.time) newest = { value: value, time: time, direction: point.direction || null };
+    }
+    return newest;
+  }
+  function normaliseGlucoseData(data, fallback) {
+    if (!data || typeof data !== 'object') return data;
+    var current = data.current || {}, value = glucoseNumber(current.value), point;
+    if ((!data.points || !data.points.length) && fallback && fallback.points && fallback.points.length) data.points = fallback.points;
+    if (value !== null) return data;
+    point = newestGlucosePoint(data) || newestGlucosePoint(fallback);
+    if (point) {
+      data.current = {
+        value: point.value,
+        time: point.time,
+        unit: current.unit || 'mg/dL',
+        direction: current.direction || point.direction || '→'
+      };
+      if (!Number(data.latestTime)) data.latestTime = point.time;
+      data.noData = false;
+    }
+    return data;
   }
   function checkForUpdate() {
     requestJson('/api/version', function (err, data) {
@@ -674,7 +908,7 @@
     glucoseTrend.setAttribute('aria-label', offline ? 'нет связи' : 'тенденция глюкозы');
     if (offline) {
       var fallback = latestData && latestData.current ? String(latestData.current.value) : String(glucoseValue.textContent || '');
-      var hasFallback = fallback && fallback !== '??' && fallback !== 'undefined';
+      var hasFallback = glucoseNumber(fallback) !== null;
       glucoseValue.textContent = hasFallback ? fallback : '??'; glucoseValue.className = hasFallback ? 'offline-reading stale-reading' : 'offline-reading';
       glucoseTrend.setAttribute('data-trend', 'offline');
       if (glucoseValue2) { glucoseValue2.textContent = hasFallback ? fallback : '??'; glucoseValue2.className = hasFallback ? 'offline-reading stale-reading' : 'offline-reading'; }
@@ -708,7 +942,7 @@
   }
   function applyGlucoseData(data, cached) {
     if (!data) return;
-    if (!data.current || !isFinite(Number(data.current.value))) { showGlucoseNoData(data); return; }
+    if (!data.current || glucoseNumber(data.current.value) === null) { showGlucoseNoData(data); return; }
     var direction = trendGlyph(data.current.direction), arrow = trendAngle(data.current.direction);
     glucoseValue.textContent = String(data.current.value);
     if (glucoseUnit) glucoseUnit.textContent = data.current.unit === 'mmol/L' ? 'ммоль/л' : 'мг/дл';
@@ -733,7 +967,8 @@
   function restoreStoredData() {
     var cachedGlucose = readStoredJson('glucoseDashboard.glucose');
     var cachedWeather = readStoredJson('glucoseDashboard.weather');
-    if (cachedGlucose && cachedGlucose.current) {
+    cachedGlucose = normaliseGlucoseData(cachedGlucose, null);
+    if (cachedGlucose && cachedGlucose.current && glucoseNumber(cachedGlucose.current.value) !== null) {
       applyGlucoseData(cachedGlucose, true);
       setGlucoseOffline(true);
       updatedLabel.textContent = 'нет связи';
@@ -752,11 +987,12 @@
   }
   function loadGlucose() {
     requestJson('/api/glucose?client=' + new Date().getTime(), function (err, data) {
-      if (err || !data || !data.current) {
-        if (latestData && latestData.current && isFinite(Number(latestData.current.value))) { updatedLabel.textContent = 'нет связи'; setGlucoseOffline(true); renderChart(latestData); }
+      data = normaliseGlucoseData(data, latestData);
+      if (err || !data || !data.current || glucoseNumber(data.current.value) === null) {
+        if (latestData && latestData.current && glucoseNumber(latestData.current.value) !== null) { updatedLabel.textContent = 'нет связи'; setGlucoseOffline(true); renderChart(latestData); }
         else showGlucoseNoData({ points: [], current: { value: null, noData: true } });
         recordClientEvent('glucose-unavailable', { reason: err ? String(err.message || err).slice(0, 80) : 'empty-response' });
-        window.setTimeout(flushClientLogs, 0);
+        queueClientLogFlush(30000);
         scheduleGlucosePoll(15000); return;
       }
       writeStoredJson('glucoseDashboard.glucose', data);
@@ -860,3 +1096,4 @@
   }
   setChartPeriod(3);
 }());
+
