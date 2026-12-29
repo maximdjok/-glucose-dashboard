@@ -3450,3 +3450,123 @@ body { position: relative; }
   background: rgba(120,169,130,.22) !important;
   box-shadow: inset 0 0 0 1px rgba(173,222,181,.72) !important;
 }
+
+/* UI correction 2026-12-29 (ui-fix2): use the full glucose card height and
+   keep the large weather elements in the open left side of the card.  The
+   previous fixed 180px plot was taller than the flex row on iPad, so Safari
+   clipped the chart and painted the unused lower part as a dark strip. */
+.dashboard-third[data-orientation="landscape"] > .weather-card .weather-head > div:first-child {
+  left: 14px !important;
+  top: 8px !important;
+  width: 40% !important;
+  z-index: 3 !important;
+}
+.dashboard-third[data-orientation="landscape"] > .weather-card .temperature {
+  font-size: 4.8rem !important;
+  line-height: .88 !important;
+}
+.dashboard-third[data-orientation="landscape"] > .weather-card .weather-icon {
+  left: 12px !important;
+  bottom: 4px !important;
+  width: 120px !important;
+  height: 92px !important;
+  transform: scale(.82) !important;
+  -webkit-transform: scale(.82) !important;
+  transform-origin: bottom left !important;
+  -webkit-transform-origin: bottom left !important;
+  z-index: 1 !important;
+}
+.dashboard-third[data-orientation="landscape"] > .weather-card .weather-meta {
+  left: 44% !important;
+  right: 12px !important;
+}
+.dashboard-third[data-layout="compact"][data-orientation="landscape"] > .weather-card .temperature {
+  font-size: 4.35rem !important;
+}
+.dashboard-third[data-layout="compact"][data-orientation="landscape"] > .weather-card .weather-icon {
+  left: 10px !important;
+  bottom: 3px !important;
+  transform: scale(.72) !important;
+  -webkit-transform: scale(.72) !important;
+}
+
+.dashboard-third[data-orientation="landscape"] > .glucose {
+  min-height: 0 !important;
+  background: linear-gradient(145deg, rgba(28,39,53,.98), rgba(17,24,34,.98)) !important;
+}
+.dashboard-third[data-orientation="landscape"] > .glucose .chart-wrap {
+  display: flex !important;
+  flex: 1 1 0 !important;
+  flex-direction: column !important;
+  align-self: stretch !important;
+  height: auto !important;
+  max-height: 100% !important;
+  min-height: 0 !important;
+  margin-right: 12px !important;
+  overflow: hidden !important;
+}
+.dashboard-third[data-orientation="landscape"] > .glucose .chart-plot {
+  display: flex !important;
+  flex: 1 1 0 !important;
+  align-items: stretch !important;
+  height: auto !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+.dashboard-third[data-orientation="landscape"] > .glucose .chart-y-axis {
+  flex: 0 0 48px !important;
+  height: auto !important;
+  min-height: 0 !important;
+}
+.dashboard-third[data-orientation="landscape"] > .glucose .chart-plot > .chart {
+  flex: 1 1 auto !important;
+  width: auto !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  max-height: 100% !important;
+}
+.dashboard-third[data-orientation="landscape"] > .glucose .times {
+  flex: 0 0 18px !important;
+  height: 18px !important;
+  min-height: 18px !important;
+  margin-left: 48px !important;
+}
+.dashboard-third[data-layout="compact"][data-orientation="landscape"] > .glucose .chart-wrap {
+  margin-right: 8px !important;
+}
+
+/* If the iPad is using Desktop Website mode, the modern sheet is still
+   loaded but the old-safari class is present.  Keep the same two-column
+   weather treatment and the one-line calendar in that path too. */
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .weather-card .temperature {
+  font-size: 5rem !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .weather-card .weather-icon {
+  width: 120px !important;
+  height: 92px !important;
+  left: 10px !important;
+  bottom: 4px !important;
+  transform: scale(.88) !important;
+  -webkit-transform: scale(.88) !important;
+  transform-origin: bottom left !important;
+  -webkit-transform-origin: bottom left !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .date-card .week {
+  width: 100% !important;
+  max-width: none !important;
+  white-space: nowrap !important;
+  text-align: center !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .date-card .week span {
+  display: inline-block !important;
+  width: 13% !important;
+  margin: 0 !important;
+  padding: 4px 0 !important;
+  white-space: nowrap !important;
+  box-sizing: border-box !important;
+}
+.old-ios-safari .dashboard-third[data-orientation="landscape"] > .glucose .chart-plot > .chart {
+  height: 100% !important;
+  min-height: 0 !important;
+  max-height: 100% !important;
+}
