@@ -1,6 +1,6 @@
 /* ES5-style client code for older Safari/iPad browsers. */
 (function () {
-  var APP_VERSION = '2026-12-29-ui-fix2';
+  var APP_VERSION = '2026-12-29-ui-fix3';
   var hourHand = document.getElementById('hourHand');
   var minuteHand = document.getElementById('minuteHand');
   var secondHand = document.getElementById('secondHand');
@@ -164,7 +164,7 @@
     var pointCount = data && Array.isArray(data.points) ? data.points.length : 0;
     recordClientEvent('glucose-response', {
       ok: !!data,
-      hasCurrent: !!(data && data.current && isFinite(Number(data.current.value))),
+      hasCurrent: !!(data && data.current && glucoseNumber(data.current.value) !== null),
       pointCount: pointCount,
       latestAgeMs: ageMs,
       stale: !!(data && data.stale),
@@ -545,6 +545,45 @@
   function writeStoredJson(key, value) {
     try { window.localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
   }
+  function glucoseNumber(value) {
+    if (value === null || typeof value === 'undefined' || value === '') return null;
+    var number = Number(value);
+    return isFinite(number) ? number : null;
+  }
+  /* Some old iPad sessions receive a valid history payload while the worker is
+     warming up and its `current` field is temporarily null.  The history is
+     still authoritative: recover the newest numeric point before the UI
+     decides that glucose is unavailable.  This also makes a cached response
+     from an older API version usable after a deploy. */
+  function newestGlucosePoint(data) {
+    var points = data && data.points, newest = null, i, point, value, time;
+    if (!points || typeof points.length !== 'number') return null;
+    for (i = 0; i < points.length; i++) {
+      point = points[i] || {};
+      value = glucoseNumber(point.value); time = Number(point.time);
+      if (value === null || !isFinite(time) || point.noData) continue;
+      if (!newest || time > newest.time) newest = { value: value, time: time, direction: point.direction || null };
+    }
+    return newest;
+  }
+  function normaliseGlucoseData(data, fallback) {
+    if (!data || typeof data !== 'object') return data;
+    var current = data.current || {}, value = glucoseNumber(current.value), point;
+    if ((!data.points || !data.points.length) && fallback && fallback.points && fallback.points.length) data.points = fallback.points;
+    if (value !== null) return data;
+    point = newestGlucosePoint(data) || newestGlucosePoint(fallback);
+    if (point) {
+      data.current = {
+        value: point.value,
+        time: point.time,
+        unit: current.unit || 'mg/dL',
+        direction: current.direction || point.direction || '→'
+      };
+      if (!Number(data.latestTime)) data.latestTime = point.time;
+      data.noData = false;
+    }
+    return data;
+  }
   function checkForUpdate() {
     requestJson('/api/version', function (err, data) {
       if (!err && data && data.version && data.version !== APP_VERSION) window.location.replace(window.location.pathname + '?v=' + new Date().getTime());
@@ -679,7 +718,7 @@
     glucoseTrend.setAttribute('aria-label', offline ? 'нет связи' : 'тенденция глюкозы');
     if (offline) {
       var fallback = latestData && latestData.current ? String(latestData.current.value) : String(glucoseValue.textContent || '');
-      var hasFallback = fallback && fallback !== '??' && fallback !== 'undefined';
+      var hasFallback = glucoseNumber(fallback) !== null;
       glucoseValue.textContent = hasFallback ? fallback : '??'; glucoseValue.className = hasFallback ? 'offline-reading stale-reading' : 'offline-reading';
       glucoseTrend.setAttribute('data-trend', 'offline');
       if (glucoseValue2) { glucoseValue2.textContent = hasFallback ? fallback : '??'; glucoseValue2.className = hasFallback ? 'offline-reading stale-reading' : 'offline-reading'; }
@@ -713,7 +752,7 @@
   }
   function applyGlucoseData(data, cached) {
     if (!data) return;
-    if (!data.current || !isFinite(Number(data.current.value))) { showGlucoseNoData(data); return; }
+    if (!data.current || glucoseNumber(data.current.value) === null) { showGlucoseNoData(data); return; }
     var direction = trendGlyph(data.current.direction), arrow = trendAngle(data.current.direction);
     glucoseValue.textContent = String(data.current.value);
     if (glucoseUnit) glucoseUnit.textContent = data.current.unit === 'mmol/L' ? 'ммоль/л' : 'мг/дл';
@@ -738,7 +777,8 @@
   function restoreStoredData() {
     var cachedGlucose = readStoredJson('glucoseDashboard.glucose');
     var cachedWeather = readStoredJson('glucoseDashboard.weather');
-    if (cachedGlucose && cachedGlucose.current) {
+    cachedGlucose = normaliseGlucoseData(cachedGlucose, null);
+    if (cachedGlucose && cachedGlucose.current && glucoseNumber(cachedGlucose.current.value) !== null) {
       applyGlucoseData(cachedGlucose, true);
       setGlucoseOffline(true);
       updatedLabel.textContent = 'нет связи';
@@ -757,8 +797,9 @@
   }
   function loadGlucose() {
     requestJson('/api/glucose?client=' + new Date().getTime(), function (err, data) {
-      if (err || !data || !data.current) {
-        if (latestData && latestData.current && isFinite(Number(latestData.current.value))) { updatedLabel.textContent = 'нет связи'; setGlucoseOffline(true); renderChart(latestData); }
+      data = normaliseGlucoseData(data, latestData);
+      if (err || !data || !data.current || glucoseNumber(data.current.value) === null) {
+        if (latestData && latestData.current && glucoseNumber(latestData.current.value) !== null) { updatedLabel.textContent = 'нет связи'; setGlucoseOffline(true); renderChart(latestData); }
         else showGlucoseNoData({ points: [], current: { value: null, noData: true } });
         recordClientEvent('glucose-unavailable', { reason: err ? String(err.message || err).slice(0, 80) : 'empty-response' });
         window.setTimeout(flushClientLogs, 0);

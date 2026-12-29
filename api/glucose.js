@@ -13,7 +13,33 @@ module.exports = async function (req, res) {
     data = data && typeof data === 'object' ? data : {};
     var points = Array.isArray(data.points) ? data.points : [];
     var now = new Date().getTime();
-    var latestTime = Number(data.latestTime || (points.length ? points[points.length - 1].time : (data.current && data.current.time) || 0));
+    /* Keep the response contract stable for old Safari clients.  During a
+       worker cold start it is possible to receive the 24-hour history before
+       the convenience `current` field has been populated.  The newest valid
+       point is the same reading and is safe to promote here. */
+    var newest = null, i, point, value, time;
+    for (i = 0; i < points.length; i++) {
+      point = points[i] || {};
+      value = point.value === null || typeof point.value === 'undefined' || point.value === '' ? null : Number(point.value);
+      time = Number(point.time);
+      if (value === null || !isFinite(value) || !isFinite(time) || point.noData) continue;
+      if (!newest || time > newest.time) newest = { value: value, time: time, direction: point.direction || null };
+    }
+    var currentRaw = data.current && data.current.value;
+    var currentValue = currentRaw === null || typeof currentRaw === 'undefined' || currentRaw === '' ? null : Number(currentRaw);
+    if ((currentValue === null || !isFinite(currentValue)) && newest) {
+      data.current = {
+        value: newest.value,
+        time: newest.time,
+        unit: data.current && data.current.unit || 'mg/dL',
+        direction: data.current && data.current.direction || newest.direction || '→'
+      };
+      data.noData = false;
+    } else if (!data.current) {
+      data.current = { value: null, unit: 'mg/dL', direction: null, noData: true };
+    }
+    var latestTime = Number(data.latestTime || (data.current && data.current.time) || 0);
+    if (newest && newest.time > latestTime) latestTime = newest.time;
     var interval = Number(data.estimatedIntervalMs);
     if (!isFinite(interval) || interval <= 0) interval = 300000;
 

@@ -1,11 +1,11 @@
 /* Network-first navigation with a cached shell for offline reopening. */
-var SHELL_CACHE = 'glucose-dashboard-shell-ui-fix2';
+var SHELL_CACHE = 'glucose-dashboard-shell-ui-fix3';
 var SHELL = [
   '/',
   '/index.html',
-  '/legacy.css?v=ui-fix2',
-  '/styles-clock-weather-fix37.css?v=ui-fix2',
-  '/app-clock-weather-fix37.js?v=ui-fix2',
+  '/legacy.css?v=ui-fix3',
+  '/styles-clock-weather-fix37.css?v=ui-fix3',
+  '/app-clock-weather-fix37.js?v=ui-fix3',
   '/manifest.webmanifest',
   '/icon.svg?v=monitor1',
   '/icon-180.png?v=monitor1',
