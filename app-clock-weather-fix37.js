@@ -92,6 +92,7 @@
   var clientLogId = null;
   var clientLogEvents = [];
   var clientLogFlushTimer = null;
+  var clientLogDebounceTimer = null;
 
   function getClientLogId() {
     var key = 'glucoseDashboard.clientLogId', value = null;
@@ -148,6 +149,15 @@
       var xhr = new XMLHttpRequest(); xhr.open('POST', '/api/client-log', true); xhr.setRequestHeader('Content-Type', 'application/json'); xhr.send(body);
     } catch (e3) {}
   }
+  function queueClientLogFlush(delay) {
+    if (clientLogDebounceTimer) return;
+    var wait = Number(delay);
+    if (!isFinite(wait) || wait < 0) wait = 30000;
+    clientLogDebounceTimer = window.setTimeout(function () {
+      clientLogDebounceTimer = null;
+      flushClientLogs();
+    }, wait);
+  }
   function startClientDiagnostics() {
     recordClientEvent('session-start', {});
     flushClientLogs();
@@ -177,9 +187,8 @@
       visibility: document.visibilityState || (document.hidden ? 'hidden' : 'visible'),
       layout: collectLayoutSnapshot()
     });
-    /* A response is the useful diagnostic boundary. Persist it immediately so
-       an old iPad that is later suspended still leaves a causal trace. */
-    window.setTimeout(flushClientLogs, 0);
+    /* Keep normal poll responses in the hourly batch. Immediate writes here
+       made every five-minute glucose refresh consume a KV record. */
   }
 
   function setupThirdDashboard() {
@@ -802,7 +811,7 @@
         if (latestData && latestData.current && glucoseNumber(latestData.current.value) !== null) { updatedLabel.textContent = 'нет связи'; setGlucoseOffline(true); renderChart(latestData); }
         else showGlucoseNoData({ points: [], current: { value: null, noData: true } });
         recordClientEvent('glucose-unavailable', { reason: err ? String(err.message || err).slice(0, 80) : 'empty-response' });
-        window.setTimeout(flushClientLogs, 0);
+        queueClientLogFlush(30000);
         scheduleGlucosePoll(15000); return;
       }
       writeStoredJson('glucoseDashboard.glucose', data);

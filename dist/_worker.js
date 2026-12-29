@@ -9,6 +9,8 @@ const GLUCOSE_CACHE_KEY = new Request('https://glucose-dashboard-cache.internal/
 const GLUCOSE_HISTORY_KEY = 'glucose-history-v1';
 const HISTORY_WINDOW_MS = 24 * 60 * 60 * 1000;
 const STALE_AFTER_MS = 15 * 60 * 1000;
+const CLIENT_LOG_MIN_INTERVAL_MS = 15 * 60 * 1000;
+const SERVER_ERROR_LOG_MIN_INTERVAL_MS = 10 * 60 * 1000;
 
 // Shared by requests handled by the same warm Worker isolate. This keeps all
 // open dashboards on one Gluroo poller instead of one poller per device.
@@ -22,8 +24,15 @@ const glucoseState = {
   nextFetchAt: 0,
   missedRefreshes: 0,
   historyPoints: [],
-  inFlight: null
+  inFlight: null,
+  persistedHistorySignature: null
 };
+
+// Isolate-local throttles complement the deterministic KV keys below.  The
+// client also batches ordinary events, so diagnostics cannot become a write
+// stream of their own.
+const clientLogLastWrite = new Map();
+const serverErrorLogLastWrite = new Map();
 
 function jsonResponse(value, status, extraHeaders) {
   const headers = new Headers({
@@ -35,7 +44,10 @@ function jsonResponse(value, status, extraHeaders) {
 }
 
 function clientLogResponse(status, value) {
-  return new Response(value || '', {
+  // A 204 response must have a null body. Passing an empty string is rejected
+  // by the Fetch implementation used by Cloudflare (and older WebKit clients
+  // surface that rejection as a failed diagnostics request).
+  return new Response(value ? String(value) : null, {
     status: status || 204,
     headers: { 'cache-control': 'no-store', 'access-control-allow-origin': '*' }
   });
@@ -58,9 +70,15 @@ async function storeClientLog(request, env) {
       detail: event && event.detail && typeof event.detail === 'object' ? event.detail : {}
     }))
   };
+  if (!safe.events.length) return clientLogResponse(204);
+  const receivedAt = Date.now();
+  const lastWrite = clientLogLastWrite.get(safe.clientId) || 0;
+  if (receivedAt - lastWrite < CLIENT_LOG_MIN_INTERVAL_MS) return clientLogResponse(204);
+  clientLogLastWrite.set(safe.clientId, receivedAt);
   const value = JSON.stringify(safe);
   if (env.CLIENT_LOGS && typeof env.CLIENT_LOGS.put === 'function') {
-    const key = `client-log:${safe.sentAt}:${safe.clientId}:${crypto.randomUUID()}`;
+    const bucket = Math.floor(receivedAt / CLIENT_LOG_MIN_INTERVAL_MS);
+    const key = `client-log:${safe.clientId}:${bucket}`;
     await env.CLIENT_LOGS.put(key, value, { expirationTtl: 60 * 60 * 24 * 30 });
   } else {
     console.log('client-log', value);
@@ -69,18 +87,40 @@ async function storeClientLog(request, env) {
 }
 
 async function storeServerLog(env, type, detail) {
-  if (!env.CLIENT_LOGS || typeof env.CLIENT_LOGS.put !== 'function') return;
   const safe = {
     type: String(type || 'server-event').slice(0, 80),
     at: Date.now(),
     detail: detail && typeof detail === 'object' ? detail : {}
   };
+  // Successful polls go to Worker console logs, not KV.  KV is reserved for
+  // actionable failures, and repeated failures are sampled to avoid a retry
+  // storm exhausting the daily write allowance.
+  const isError = /error|fail|unavailable|warning/i.test(safe.type);
+  if (!isError) {
+    console.log('server-log', JSON.stringify(safe));
+    return;
+  }
+  const lastWrite = serverErrorLogLastWrite.get(safe.type) || 0;
+  if (safe.at - lastWrite < SERVER_ERROR_LOG_MIN_INTERVAL_MS) {
+    console.log('server-log-suppressed', safe.type);
+    return;
+  }
+  serverErrorLogLastWrite.set(safe.type, safe.at);
+  if (!env.CLIENT_LOGS || typeof env.CLIENT_LOGS.put !== 'function') {
+    console.log('server-log', JSON.stringify(safe));
+    return;
+  }
   try {
-    const key = `server-log:${safe.at}:${crypto.randomUUID()}`;
+    const bucket = Math.floor(safe.at / SERVER_ERROR_LOG_MIN_INTERVAL_MS);
+    const key = `server-log:${safe.type}:${bucket}`;
     await env.CLIENT_LOGS.put(key, JSON.stringify(safe), { expirationTtl: 60 * 60 * 24 * 30 });
   } catch (error) {
     // Diagnostics must never make the glucose response fail.
   }
+}
+
+function historySignature(points) {
+  return (Array.isArray(points) ? points : []).map(point => `${point.time}:${point.value}:${point.direction || ''}`).join('|');
 }
 
 function median(values) {
@@ -156,7 +196,9 @@ function normalisePoints(points, now) {
   const byTime = new Map();
   for (const point of Array.isArray(points) ? points : []) {
     const time = Number(point && point.time);
-    const value = Number(point && point.value);
+    const rawValue = point && point.value;
+    if (rawValue === null || typeof rawValue === 'undefined' || rawValue === '') continue;
+    const value = Number(rawValue);
     if (!Number.isFinite(time) || time < now - HISTORY_WINDOW_MS || time > now + 5 * 60 * 1000) continue;
     if (!Number.isFinite(value)) continue;
     byTime.set(time, { value, time, direction: point.direction || null });
@@ -195,6 +237,7 @@ async function restorePersistentHistory(env, now) {
     glucoseState.intervalMs = Number(data.estimatedIntervalMs || 0);
     glucoseState.phase = data.pollPhase || (glucoseState.intervalMs ? 'scheduled' : 'discovery');
     glucoseState.nextFetchAt = Number(data.nextPollAt) || now;
+    glucoseState.persistedHistorySignature = historySignature(points);
     const last = points.at(-1);
     glucoseState.payload = {
       current: last ? { value: last.value, unit: 'mg/dL', direction: last.direction || '→' } : { value: null, unit: 'mg/dL', direction: null, noData: true },
@@ -212,6 +255,11 @@ async function persistHistory(env, now) {
   if (!env.GLUCOSE_CACHE || typeof env.GLUCOSE_CACHE.put !== 'function') return;
   const points = normalisePoints(glucoseState.historyPoints, now);
   glucoseState.historyPoints = points;
+  const signature = historySignature(points);
+  // KV stores durable history, not the next-poll timestamp. Rewriting the
+  // same 24-hour array on every five-minute poll was the main source of the
+  // daily write exhaustion. Persist only when a reading or backfill changed.
+  if (signature === glucoseState.persistedHistorySignature) return;
   const value = {
     points,
     latestTime: glucoseState.latestTime,
@@ -221,6 +269,7 @@ async function persistHistory(env, now) {
     pollPhase: glucoseState.phase
   };
   await env.GLUCOSE_CACHE.put(GLUCOSE_HISTORY_KEY, JSON.stringify(value), { expirationTtl: 3 * 24 * 60 * 60 });
+  glucoseState.persistedHistorySignature = signature;
 }
 
 async function restoreSharedCache(now) {
