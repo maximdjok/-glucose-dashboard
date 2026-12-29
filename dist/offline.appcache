@@ -1,12 +1,12 @@
 CACHE MANIFEST
-# glucose-dashboard offline shell rollback-old-ios1
+# glucose-dashboard offline shell ui-fix7
 
 CACHE:
 /
 /index.html
-/legacy.css?v=rollback-old-ios1
-/styles-clock-weather-fix37.css?v=rollback-old-ios1
-/app-clock-weather-fix37.js?v=rollback-old-ios1
+/legacy.css?v=ui-fix7
+/styles-clock-weather-fix37.css?v=ui-fix7
+/app-clock-weather-fix37.js?v=ui-fix7
 /manifest.webmanifest
 /icon.svg?v=monitor1
 /icon-180.png?v=monitor1
@@ -17,3 +17,4 @@ NETWORK:
 
 FALLBACK:
 / /index.html
+
