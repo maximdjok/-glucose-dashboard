@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru" manifest="/offline.appcache?v=ui-fix3">
+<html lang="ru" manifest="/offline.appcache?v=ui-fix7">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -67,11 +67,11 @@
       .date-copy strong { font-size:30px; }
     }
   </style>
-  <link rel="stylesheet" href="legacy.css?v=ui-fix3">
+  <link rel="stylesheet" href="legacy.css?v=ui-fix7">
   <!-- Do not make iOS 5–10 parse the 126 KB modern sheet at all. The small
        fallback above is sufficient there; modern engines enable this link in
        the next inline statement. -->
-  <link id="modernStylesheet" rel="stylesheet" media="not all" href="styles-clock-weather-fix37.css?v=ui-fix3">
+  <link id="modernStylesheet" rel="stylesheet" media="not all" href="styles-clock-weather-fix37.css?v=ui-fix7">
   <script>(function(d){var l=d.getElementById('modernStylesheet');if(l&&d.documentElement.className.indexOf('old-ios-safari')<0){l.media='all';}}(document));</script>
   <!-- Last-resort rules are intentionally plain CSS. They are placed after
        the modern sheet so partially-supported flex/grid declarations cannot
@@ -209,6 +209,6 @@
 
   </main>
   <button id="wakeLockButton" class="wake-lock-button" type="button" aria-label="Не выключать экран" title="Не выключать экран" hidden>☀</button>
-  <script src="app-clock-weather-fix37.js?v=ui-fix3"></script>
+  <script src="app-clock-weather-fix37.js?v=ui-fix7"></script>
 </body>
 </html>
