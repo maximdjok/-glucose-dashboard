@@ -1,6 +1,6 @@
 /* ES5-style client code for older Safari/iPad browsers. */
 (function () {
-  var APP_VERSION = '2027-01-01-refresh-diagnostics8';
+  var APP_VERSION = '2027-01-01-layout-polish6';
   var hourHand = document.getElementById('hourHand');
   var minuteHand = document.getElementById('minuteHand');
   var secondHand = document.getElementById('secondHand');
@@ -785,28 +785,33 @@
       var head = card.querySelector('.weather-head'), first = head && head.querySelector('div:first-child');
       var icon = card.querySelector('.weather-icon'), meta = card.querySelector('.weather-meta');
       if (head) { legacySet(head, 'display', 'block'); legacySet(head, 'position', 'relative'); legacySet(head, 'height', Math.max(80, height - 70) + 'px'); legacySet(head, 'min-height', '0'); }
-      if (first) { legacySet(first, 'position', 'absolute'); legacySet(first, 'left', '0'); legacySet(first, 'top', '0'); legacySet(first, 'width', '48%'); legacySet(first, 'display', 'block'); }
+      /* Give the temperature a deliberate inset.  The old layout used the
+         card edge as its anchor, which made the degree mark look glued to the
+         corner and put the weather icon under the number. */
+      if (first) { legacySet(first, 'position', 'absolute'); legacySet(first, 'left', '20px'); legacySet(first, 'top', '16px'); legacySet(first, 'width', '43%'); legacySet(first, 'display', 'block'); }
       var temp = card.querySelector('.temperature');
-      if (temp) { legacySet(temp, 'margin-top', '4px'); legacySet(temp, 'font-size', Math.max(42, Math.min(70, Math.round(height * .28))) + 'px'); legacySet(temp, 'line-height', '.9'); legacySet(temp, 'white-space', 'nowrap'); }
+      if (temp) { legacySet(temp, 'margin-top', '0'); legacySet(temp, 'font-size', Math.max(42, Math.min(70, Math.round(height * .28))) + 'px'); legacySet(temp, 'line-height', '.9'); legacySet(temp, 'white-space', 'nowrap'); }
       var cond = card.querySelector('.condition');
       if (cond) { legacySet(cond, 'margin-top', '5px'); legacySet(cond, 'font-size', '14px'); legacySet(cond, 'white-space', 'nowrap'); }
-      if (icon) { legacySet(icon, 'position', 'absolute'); legacySet(icon, 'float', 'none'); legacySet(icon, 'left', '0'); legacySet(icon, 'right', 'auto'); legacySet(icon, 'top', 'auto'); legacySet(icon, 'bottom', '0'); legacySet(icon, 'width', '116px'); legacySet(icon, 'height', '88px'); legacySet(icon, 'transform', 'none'); legacySet(icon, '-webkit-transform', 'none'); }
+      if (icon) { legacySet(icon, 'position', 'absolute'); legacySet(icon, 'float', 'none'); legacySet(icon, 'left', '22px'); legacySet(icon, 'right', 'auto'); legacySet(icon, 'top', 'auto'); legacySet(icon, 'bottom', '-42px'); legacySet(icon, 'width', '116px'); legacySet(icon, 'height', '88px'); legacySet(icon, 'transform', 'none'); legacySet(icon, '-webkit-transform', 'none'); }
       if (meta) {
-        legacySet(meta, 'position', 'absolute'); legacySet(meta, 'left', Math.round(width * .50) + 'px');
-        legacySet(meta, 'right', '10px'); legacySet(meta, 'top', Math.max(46, Math.round(height * .28)) + 'px');
+        /* Reserve the right half for a true two-column stack: labels end at a
+           shared vertical guide and values all start at the same guide. */
+        legacySet(meta, 'position', 'absolute'); legacySet(meta, 'left', Math.round(width * .47) + 'px');
+        legacySet(meta, 'right', '12px'); legacySet(meta, 'top', '50%');
         legacySet(meta, 'bottom', 'auto'); legacySet(meta, 'display', 'block'); legacySet(meta, 'width', 'auto');
         legacySet(meta, 'margin', '0'); legacySet(meta, 'padding', '0'); legacySet(meta, 'border', '0');
         legacySet(meta, 'transform', 'none'); legacySet(meta, '-webkit-transform', 'none');
         var metas = meta.getElementsByTagName('div'), k, small, strong;
         for (k = 0; k < metas.length; k++) {
-          legacySet(metas[k], 'display', 'block'); legacySet(metas[k], 'width', '100%'); legacySet(metas[k], 'margin', '0 0 7px');
+          legacySet(metas[k], 'display', 'block'); legacySet(metas[k], 'width', '100%'); legacySet(metas[k], 'margin', '0 0 6px');
           /* Reset the modern grid's opposing text alignment. On old Safari
              that rule leaves the label at the far right and its value at the
              far left. Keep each fact as one readable label/value row. */
           small = metas[k].getElementsByTagName('small')[0];
           strong = metas[k].getElementsByTagName('strong')[0];
-          if (small) { legacySet(small, 'display', 'inline-block'); legacySet(small, 'width', '58%'); legacySet(small, 'text-align', 'left'); legacySet(small, 'vertical-align', 'middle'); legacySet(small, 'white-space', 'nowrap'); }
-          if (strong) { legacySet(strong, 'display', 'inline-block'); legacySet(strong, 'width', '42%'); legacySet(strong, 'text-align', 'right'); legacySet(strong, 'vertical-align', 'middle'); legacySet(strong, 'white-space', 'nowrap'); }
+          if (small) { legacySet(small, 'display', 'inline-block'); legacySet(small, 'width', '55%'); legacySet(small, 'text-align', 'right'); legacySet(small, 'vertical-align', 'middle'); legacySet(small, 'white-space', 'nowrap'); }
+          if (strong) { legacySet(strong, 'display', 'inline-block'); legacySet(strong, 'width', '45%'); legacySet(strong, 'padding-left', '8px'); legacySet(strong, 'box-sizing', 'border-box'); legacySet(strong, 'text-align', 'left'); legacySet(strong, 'vertical-align', 'middle'); legacySet(strong, 'white-space', 'nowrap'); }
         }
       }
     }
@@ -814,12 +819,22 @@
 
     if (dateCard) {
       var copy = dateCard.querySelector('.date-copy'), dateStrong = copy && copy.querySelector('strong'), week = copy && copy.querySelector('.week');
-      if (copy) { legacySet(copy, 'display', 'block'); legacySet(copy, 'width', '100%'); legacySet(copy, 'margin', Math.max(4, Math.round((dateH - 68) / 2)) + 'px 0 0'); legacySet(copy, 'text-align', 'center'); }
+      if (copy) { legacySet(copy, 'display', 'block'); legacySet(copy, 'width', '100%'); legacySet(copy, 'margin', '0'); legacySet(copy, 'text-align', 'center'); }
       if (dateStrong) { legacySet(dateStrong, 'display', 'block'); legacySet(dateStrong, 'font-size', Math.max(24, Math.min(44, Math.round(dateH * .34))) + 'px'); legacySet(dateStrong, 'line-height', '1'); legacySet(dateStrong, 'white-space', 'nowrap'); }
       if (week) {
-        legacySet(week, 'display', 'block'); legacySet(week, 'width', '100%'); legacySet(week, 'margin-top', '8px'); legacySet(week, 'text-align', 'center'); legacySet(week, 'white-space', 'nowrap');
+        legacySet(week, 'display', 'block'); legacySet(week, 'width', '100%'); legacySet(week, 'margin-top', '10px'); legacySet(week, 'text-align', 'center'); legacySet(week, 'white-space', 'nowrap');
         var days = week.getElementsByTagName('span'), d;
         for (d = 0; d < days.length; d++) { legacySet(days[d], 'display', 'inline-block'); legacySet(days[d], 'width', '13%'); legacySet(days[d], 'min-width', '0'); legacySet(days[d], 'margin', '0'); legacySet(days[d], 'padding', '4px 0'); legacySet(days[d], 'font-size', '12px'); legacySet(days[d], 'box-sizing', 'border-box'); }
+      }
+      /* Center the date and weekday row as one group, not as two unrelated
+         baselines.  Measure after the font sizes are applied so the same
+         rule works for both 4:3 iPads and smaller portrait screens. */
+      if (copy) {
+        var titleHeight = dateStrong && dateStrong.offsetHeight ? dateStrong.offsetHeight : 30;
+        var weekHeight = week && week.offsetHeight ? week.offsetHeight : 24;
+        var groupHeight = titleHeight + (week ? 10 : 0) + (week ? weekHeight : 0);
+        var innerDateHeight = Math.max(40, dateH - 20);
+        legacySet(copy, 'margin', Math.max(4, Math.round((innerDateHeight - groupHeight) / 2)) + 'px 0 0');
       }
     }
 
@@ -841,12 +856,12 @@
       if (yAxis) { legacySet(yAxis, 'position', 'absolute'); legacySet(yAxis, 'left', '0'); legacySet(yAxis, 'top', '0'); legacySet(yAxis, 'width', '42px'); legacySet(yAxis, 'height', chartH + 'px'); legacySet(yAxis, 'display', 'block'); }
       if (chart) { legacySet(chart, 'position', 'absolute'); legacySet(chart, 'left', '42px'); legacySet(chart, 'top', '0'); legacySet(chart, 'width', Math.max(100, chartW - 42) + 'px'); legacySet(chart, 'height', chartH + 'px'); legacySet(chart, 'display', 'block'); legacySet(chart, 'max-width', 'none'); legacySet(chart, 'max-height', 'none'); }
       if (times) { legacySet(times, 'position', 'absolute'); legacySet(times, 'left', '42px'); legacySet(times, 'right', '0'); legacySet(times, 'bottom', '0'); legacySet(times, 'width', 'auto'); legacySet(times, 'height', '18px'); legacySet(times, 'display', 'block'); }
-      if (copy2) { legacySet(copy2, 'position', 'absolute'); legacySet(copy2, 'left', (glucoseW - valueW - 10) + 'px'); legacySet(copy2, 'right', '10px'); legacySet(copy2, 'top', '0'); legacySet(copy2, 'bottom', '0'); legacySet(copy2, 'width', valueW + 'px'); legacySet(copy2, 'min-width', '0'); legacySet(copy2, 'display', 'block'); legacySet(copy2, 'padding', '0'); legacySet(copy2, 'text-align', 'right'); }
+      if (copy2) { legacySet(copy2, 'position', 'absolute'); legacySet(copy2, 'left', (glucoseW - valueW - 10) + 'px'); legacySet(copy2, 'right', '10px'); legacySet(copy2, 'top', '0'); legacySet(copy2, 'bottom', '0'); legacySet(copy2, 'width', valueW + 'px'); legacySet(copy2, 'min-width', '0'); legacySet(copy2, 'display', 'block'); legacySet(copy2, 'padding', '0'); legacySet(copy2, 'text-align', 'center'); }
       var refresh = glucose.querySelector('.refresh-label'), reading = glucose.querySelector('.reading-row'), readingValue = glucose.querySelector('.reading-row strong'), trend = glucose.querySelector('.trend');
       if (refresh) { legacySet(refresh, 'position', 'absolute'); legacySet(refresh, 'top', '4px'); legacySet(refresh, 'right', '0'); legacySet(refresh, 'display', 'block'); }
-      if (reading) { legacySet(reading, 'position', 'absolute'); legacySet(reading, 'left', '0'); legacySet(reading, 'right', '0'); legacySet(reading, 'top', Math.max(34, Math.round((glucoseH - 76) / 2)) + 'px'); legacySet(reading, 'display', 'block'); legacySet(reading, 'text-align', 'right'); legacySet(reading, 'white-space', 'nowrap'); }
-      if (readingValue) { legacySet(readingValue, 'display', 'inline-block'); legacySet(readingValue, 'font-size', Math.max(42, Math.min(78, Math.round(valueW * .42))) + 'px'); legacySet(readingValue, 'line-height', '.86'); }
-      if (trend) { legacySet(trend, 'display', 'inline-block'); legacySet(trend, 'vertical-align', 'middle'); legacySet(trend, 'width', '50px'); legacySet(trend, 'height', '50px'); legacySet(trend, 'line-height', '50px'); legacySet(trend, 'margin-left', '5px'); }
+      if (reading) { legacySet(reading, 'position', 'absolute'); legacySet(reading, 'left', '0'); legacySet(reading, 'right', '0'); legacySet(reading, 'top', Math.max(28, Math.round((glucoseH - 128) / 2)) + 'px'); legacySet(reading, 'display', 'block'); legacySet(reading, 'text-align', 'center'); legacySet(reading, 'white-space', 'normal'); }
+      if (readingValue) { legacySet(readingValue, 'display', 'block'); legacySet(readingValue, 'width', '100%'); legacySet(readingValue, 'text-align', 'center'); legacySet(readingValue, 'font-size', Math.max(42, Math.min(78, Math.round(valueW * .42))) + 'px'); legacySet(readingValue, 'line-height', '.86'); }
+      if (trend) { legacySet(trend, 'display', 'block'); legacySet(trend, 'vertical-align', 'middle'); legacySet(trend, 'width', '50px'); legacySet(trend, 'height', '50px'); legacySet(trend, 'line-height', '50px'); legacySet(trend, 'margin', '8px auto 0'); }
       var periods = glucose.querySelector('.periods');
       if (periods) legacySet(periods, 'display', 'none');
     }

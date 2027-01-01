@@ -479,6 +479,112 @@ body { position: relative; }
   z-index: 2;
 }
 
+/* Final composition pass: keep the weather facts as one centered label/value
+   column, keep the glucose trend under its reading, and center the date group
+   as a single visual unit.  These rules are deliberately late in the sheet so
+   the responsive canvas cannot leave the older three-column weather layout in
+   place after the viewport changes. */
+.dashboard .weather-card {
+  position: relative;
+}
+.dashboard .weather-head {
+  position: relative;
+  min-height: 100%;
+}
+.dashboard .weather-head > div:first-child {
+  position: absolute;
+  left: 14px;
+  top: 10px;
+  width: 43%;
+  z-index: 2;
+}
+.dashboard .weather-icon {
+  position: absolute;
+  left: 16px;
+  right: auto;
+  top: auto;
+  bottom: 3px;
+  transform: none;
+  -webkit-transform: none;
+  transform-origin: bottom left;
+  -webkit-transform-origin: bottom left;
+}
+.dashboard .weather-meta {
+  position: absolute;
+  left: 47%;
+  right: 12px;
+  top: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  transform: translateY(-50%);
+  -webkit-transform: translateY(-50%);
+}
+.dashboard .weather-meta div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  align-items: baseline;
+  column-gap: 12px;
+  width: 100%;
+  min-width: 0;
+}
+.dashboard .weather-meta small {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-align: right;
+  text-overflow: clip;
+  white-space: nowrap;
+}
+.dashboard .weather-meta strong {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  text-align: left;
+  white-space: nowrap;
+}
+.dashboard .date-card {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.dashboard .date-copy {
+  flex: 0 0 auto;
+  width: 92%;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  text-align: center;
+}
+.dashboard .date-copy strong {
+  line-height: 1;
+  text-align: center;
+}
+.dashboard .date-copy .week {
+  width: 92%;
+}
+.dashboard .reading-row {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  text-align: center;
+}
+.dashboard .glucose-copy {
+  align-items: center;
+}
+.dashboard .glucose-copy .refresh-label {
+  align-self: flex-end;
+}
+.dashboard .reading-row .trend {
+  margin: 0;
+}
+
 /* Final composition pass: use flex primitives for old Safari as well as modern browsers. */
 .dashboard .weather-meta,
 .dashboard .week {
@@ -3765,4 +3871,304 @@ html.old-ios-safari .dashboard-third:not([data-orientation]) > .glucose .glucose
   margin: 8px 0 0 !important;
   padding: 0 !important;
   text-align: right !important;
+}
+
+/* Layout-polish1 final overrides.  These selectors are intentionally last:
+   several historical Safari guardrails above set the same properties with
+   !important, and the final visual contract must win for every touch-iPad
+   landscape pass as well as the real iOS 9 path. */
+.dashboard-third[data-legacy-layout="true"] > .weather-card .weather-head > div:first-child {
+  left: 20px !important;
+  top: 16px !important;
+  width: 43% !important;
+}
+.dashboard-third[data-legacy-layout="true"] > .weather-card .weather-icon {
+  left: 22px !important;
+  bottom: -8px !important;
+  right: auto !important;
+  top: auto !important;
+  transform: none !important;
+  -webkit-transform: none !important;
+}
+.dashboard-third[data-legacy-layout="true"] > .weather-card .weather-meta {
+  top: 50% !important;
+  bottom: auto !important;
+  left: 47% !important;
+  right: 12px !important;
+  width: auto !important;
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  transform: translateY(-50%) !important;
+  -webkit-transform: translateY(-50%) !important;
+  display: block !important;
+}
+.dashboard-third[data-legacy-layout="true"] > .weather-card .weather-meta > div {
+  display: block !important;
+  width: 100% !important;
+  margin: 0 0 6px !important;
+  white-space: nowrap !important;
+}
+.dashboard-third[data-legacy-layout="true"] > .weather-card .weather-meta > div:last-child {
+  margin-bottom: 0 !important;
+}
+.dashboard-third[data-legacy-layout="true"] > .weather-card .weather-meta small {
+  display: inline-block !important;
+  width: 55% !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+  text-align: right !important;
+  vertical-align: middle !important;
+  white-space: nowrap !important;
+}
+.dashboard-third[data-legacy-layout="true"] > .weather-card .weather-meta strong {
+  display: inline-block !important;
+  width: 45% !important;
+  padding-left: 8px !important;
+  box-sizing: border-box !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+  text-align: left !important;
+  vertical-align: middle !important;
+  white-space: nowrap !important;
+}
+.dashboard-third[data-legacy-layout="true"] > .date-card {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+.dashboard-third[data-legacy-layout="true"] > .date-card .date-copy {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 92% !important;
+  height: auto !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  gap: 10px !important;
+  text-align: center !important;
+}
+.dashboard-third[data-legacy-layout="true"] > .date-card .date-copy strong {
+  display: block !important;
+  margin: 0 !important;
+  line-height: 1 !important;
+  text-align: center !important;
+}
+.dashboard-third[data-legacy-layout="true"] > .date-card .date-copy .week {
+  width: 92% !important;
+  margin: 0 !important;
+}
+.dashboard-third[data-legacy-layout="true"] > .glucose .glucose-copy {
+  text-align: center !important;
+}
+.dashboard-third[data-legacy-layout="true"] > .glucose .reading-row {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  margin: 0 !important;
+  white-space: normal !important;
+  text-align: center !important;
+  transform: none !important;
+  -webkit-transform: none !important;
+}
+.dashboard-third[data-legacy-layout="true"] > .glucose .reading-row strong {
+  display: block !important;
+  margin: 0 !important;
+  text-align: center !important;
+  white-space: nowrap !important;
+}
+.dashboard-third[data-legacy-layout="true"] > .glucose .trend {
+  display: flex !important;
+  flex: 0 0 auto !important;
+  margin: 2px auto 0 !important;
+  text-align: center !important;
+}
+
+/* The same reading/date contract also applies to iPadOS Safari, which may
+   report a modern user agent while still using the touch-iPad canvas. */
+.dashboard-third[data-orientation="landscape"] > .glucose .reading-row {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  margin: 0 !important;
+  white-space: normal !important;
+  text-align: center !important;
+  transform: none !important;
+  -webkit-transform: none !important;
+}
+.dashboard-third[data-orientation="landscape"] > .glucose .reading-row strong {
+  display: block !important;
+  margin: 0 !important;
+  text-align: center !important;
+  white-space: nowrap !important;
+}
+.dashboard-third[data-orientation="landscape"] > .glucose .trend {
+  display: flex !important;
+  flex: 0 0 auto !important;
+  margin: 2px auto 0 !important;
+  text-align: center !important;
+}
+.dashboard-third[data-orientation="landscape"] > .date-card {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+.dashboard-third[data-orientation="landscape"] > .date-card .date-copy {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 92% !important;
+  height: auto !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  gap: 10px !important;
+  text-align: center !important;
+}
+.dashboard-third[data-orientation="landscape"] > .date-card .date-copy strong {
+  display: block !important;
+  margin: 0 !important;
+  line-height: 1 !important;
+  text-align: center !important;
+}
+.dashboard-third[data-orientation="landscape"] > .date-card .date-copy .week {
+  width: 92% !important;
+  margin: 0 !important;
+}
+
+/* Portrait uses a vertical chart/value stack. Keep the value band inside the
+   card instead of letting the old flex rules push the reading below the
+   viewport. Fixed pixel fallbacks are deliberate for older Safari engines. */
+.dashboard-third[data-orientation="portrait"] > .glucose {
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+}
+.dashboard-third[data-orientation="portrait"] > .glucose .chart-wrap {
+  flex: 0 0 54% !important;
+  height: 54% !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+}
+.dashboard-third[data-orientation="portrait"] > .glucose .glucose-copy {
+  flex: 1 1 46% !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  height: auto !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  text-align: center !important;
+}
+.dashboard-third[data-orientation="portrait"] > .glucose .reading-row {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 4px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  white-space: normal !important;
+  text-align: center !important;
+  transform: none !important;
+  -webkit-transform: none !important;
+}
+.dashboard-third[data-orientation="portrait"] > .glucose .reading-row strong {
+  display: block !important;
+  margin: 0 !important;
+  font-size: 60px !important;
+  line-height: .86 !important;
+  text-align: center !important;
+  white-space: nowrap !important;
+}
+.dashboard-third[data-orientation="portrait"] > .glucose .trend,
+.dashboard-third[data-orientation="portrait"] > .glucose .trend.offline {
+  display: flex !important;
+  flex: 0 0 44px !important;
+  width: 44px !important;
+  min-width: 44px !important;
+  height: 44px !important;
+  min-height: 44px !important;
+  line-height: 44px !important;
+  margin: 0 auto !important;
+  padding: 0 !important;
+  text-align: center !important;
+}
+
+/* Keep the weather column on one visual guide for iPadOS Safari even when it
+   reports a modern user agent. Earlier responsive rules use flex/grid and can
+   otherwise put the icon back over the temperature or split the facts. */
+.dashboard-third[data-orientation="landscape"] > .weather-card .weather-head > div:first-child {
+  left: 20px !important;
+  top: 16px !important;
+  width: 43% !important;
+}
+.dashboard-third[data-orientation="landscape"] > .weather-card .weather-icon {
+  left: 22px !important;
+  bottom: -42px !important;
+  right: auto !important;
+  top: auto !important;
+  transform: none !important;
+  -webkit-transform: none !important;
+}
+/* The compact landscape rule above has one extra attribute in its selector;
+   match that specificity so this final position wins there as well. */
+.dashboard-third[data-layout][data-orientation="landscape"] > .weather-card .weather-icon {
+  left: 22px !important;
+  bottom: -42px !important;
+  right: auto !important;
+  top: auto !important;
+  transform: none !important;
+  -webkit-transform: none !important;
+}
+.dashboard-third[data-orientation="landscape"] > .weather-card .weather-meta {
+  top: 50% !important;
+  bottom: auto !important;
+  left: 47% !important;
+  right: 12px !important;
+  width: auto !important;
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  transform: translateY(-50%) !important;
+  -webkit-transform: translateY(-50%) !important;
+  display: block !important;
+}
+.dashboard-third[data-orientation="landscape"] > .weather-card .weather-meta > div {
+  display: block !important;
+  width: 100% !important;
+  margin: 0 0 6px !important;
+  white-space: nowrap !important;
+}
+.dashboard-third[data-orientation="landscape"] > .weather-card .weather-meta > div:last-child {
+  margin-bottom: 0 !important;
+}
+.dashboard-third[data-orientation="landscape"] > .weather-card .weather-meta small {
+  display: inline-block !important;
+  width: 55% !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+  text-align: right !important;
+  vertical-align: middle !important;
+  white-space: nowrap !important;
+}
+.dashboard-third[data-orientation="landscape"] > .weather-card .weather-meta strong {
+  display: inline-block !important;
+  width: 45% !important;
+  padding-left: 8px !important;
+  box-sizing: border-box !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+  text-align: left !important;
+  vertical-align: middle !important;
+  white-space: nowrap !important;
 }

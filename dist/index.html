@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru" manifest="/offline.appcache?v=refresh-diagnostics8">
+<html lang="ru" manifest="/offline.appcache?v=layout-polish6">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -33,18 +33,18 @@
     .details { display:block; margin:0; }
     .card { display:block; width:100%; margin:0 0 16px; padding:18px; border:1px solid #273444; border-radius:20px; background:#151d29; overflow:hidden; box-sizing:border-box; }
     .weather-card, .clock-card { min-height:220px; }
-    .weather-head { display:block; min-height:96px; }
+    .weather-head { display:block; min-height:96px; position:relative; }
     .weather-head > div { display:inline-block; vertical-align:top; }
     .card-label { color:#91a0b2; font-size:12px; letter-spacing:1px; }
     .temperature { margin-top:10px; font-size:72px; line-height:.9; font-weight:bold; }
     .condition { margin-top:8px; color:#91a0b2; }
-    .weather-icon { float:right; width:92px; height:72px; position:relative; }
+    .weather-icon { float:none; width:92px; height:72px; position:absolute; left:22px; bottom:-42px; }
     .weather-icon:before { content:""; position:absolute; right:5px; top:0; width:45px; height:45px; border-radius:50%; background:#f8c861; }
     .weather-icon span { position:absolute; left:2px; bottom:5px; width:78px; height:34px; border-radius:24px; background:#cbd6df; }
     .weather-meta { display:block; clear:both; padding-top:14px; margin-top:12px; border-top:1px solid #273444; }
-    .weather-meta div { display:inline-block; width:31%; vertical-align:top; }
-    .weather-meta small { display:block; color:#a7b2bf; font-size:11px; white-space:nowrap; }
-    .weather-meta strong { display:block; font-size:18px; white-space:nowrap; }
+    .weather-meta div { display:block; width:100%; margin:0 0 6px; white-space:nowrap; }
+    .weather-meta small { display:inline-block; width:55%; color:#a7b2bf; font-size:11px; text-align:right; vertical-align:middle; white-space:nowrap; }
+    .weather-meta strong { display:inline-block; width:45%; padding-left:8px; box-sizing:border-box; font-size:18px; text-align:left; vertical-align:middle; white-space:nowrap; }
     .clock-content { display:block; text-align:center; }
     .clock { display:block; width:240px; height:240px; margin:0 auto 12px; position:relative; }
     .clock-svg { display:block; width:240px; height:240px; }
@@ -56,9 +56,9 @@
     .chart { display:block; width:100%; height:220px; }
     .chart-title { min-height:30px; }
     .period { display:inline-block; margin-right:4px; padding:4px 8px; }
-    .glucose-copy { display:block; text-align:right; }
+    .glucose-copy { display:block; text-align:center; }
     .reading-row strong { font-size:72px; }
-    .trend { display:inline-block; font-size:36px; }
+    .trend { display:block; margin:8px auto 0; font-size:36px; }
     @media (max-width:700px) {
       .dashboard-third { width:94%; padding:14px 3% 24px; }
       .clock { width:210px; height:210px; }
@@ -67,11 +67,11 @@
       .date-copy strong { font-size:30px; }
     }
   </style>
-  <link rel="stylesheet" href="legacy.css?v=refresh-diagnostics8">
+  <link rel="stylesheet" href="legacy.css?v=layout-polish6">
   <!-- Do not make iOS 5–10 parse the 126 KB modern sheet at all. The small
        fallback above is sufficient there; modern engines enable this link in
        the next inline statement. -->
-  <link id="modernStylesheet" rel="stylesheet" media="not all" href="styles-clock-weather-fix37.css?v=refresh-diagnostics8">
+  <link id="modernStylesheet" rel="stylesheet" media="not all" href="styles-clock-weather-fix37.css?v=layout-polish6">
   <script>(function(d){var l=d.getElementById('modernStylesheet');if(l&&d.documentElement.className.indexOf('old-ios-safari')<0){l.media='all';}}(document));</script>
   <!-- Last-resort rules are intentionally plain CSS. They are placed after
        the modern sheet so partially-supported flex/grid declarations cannot
@@ -102,12 +102,14 @@
     html.old-ios-safari .dashboard-third .week span { display:inline-block !important; width:13% !important; min-width:0 !important; margin:0 !important; padding:4px 0 !important; font-size:12px !important; white-space:nowrap !important; box-sizing:border-box !important; }
     html.old-ios-safari .dashboard-third .weather-card { min-height:230px !important; }
     html.old-ios-safari .dashboard-third .weather-head { position:relative !important; display:block !important; min-height:172px !important; }
-    html.old-ios-safari .dashboard-third .weather-head > div:first-child { position:absolute !important; left:0 !important; top:0 !important; display:block !important; width:48% !important; z-index:3 !important; }
+    html.old-ios-safari .dashboard-third .weather-head > div:first-child { position:absolute !important; left:20px !important; top:16px !important; display:block !important; width:43% !important; z-index:3 !important; }
     html.old-ios-safari .dashboard-third .weather-head > div { vertical-align:top !important; }
     html.old-ios-safari .dashboard-third .temperature { margin:0 !important; font-size:5rem !important; line-height:.9 !important; white-space:nowrap !important; }
-    html.old-ios-safari .dashboard-third .weather-icon { position:absolute !important; float:none !important; left:0 !important; right:auto !important; top:auto !important; bottom:0 !important; width:120px !important; height:92px !important; z-index:1 !important; transform:scale(.88) !important; -webkit-transform:scale(.88) !important; transform-origin:bottom left !important; -webkit-transform-origin:bottom left !important; }
-    html.old-ios-safari .dashboard-third .weather-meta { position:absolute !important; left:47% !important; right:0 !important; top:50% !important; display:block !important; clear:none !important; width:auto !important; margin:0 !important; padding:0 !important; border:0 !important; transform:translateY(-50%) !important; -webkit-transform:translateY(-50%) !important; }
+    html.old-ios-safari .dashboard-third .weather-icon { position:absolute !important; float:none !important; left:22px !important; right:auto !important; top:auto !important; bottom:-42px !important; width:120px !important; height:92px !important; z-index:1 !important; transform:scale(.88) !important; -webkit-transform:scale(.88) !important; transform-origin:bottom left !important; -webkit-transform-origin:bottom left !important; }
+    html.old-ios-safari .dashboard-third .weather-meta { position:absolute !important; left:47% !important; right:12px !important; top:50% !important; display:block !important; clear:none !important; width:auto !important; margin:0 !important; padding:0 !important; border:0 !important; transform:translateY(-50%) !important; -webkit-transform:translateY(-50%) !important; }
     html.old-ios-safari .dashboard-third .weather-meta div { display:block !important; width:100% !important; margin:0 0 8px !important; vertical-align:top !important; }
+    html.old-ios-safari .dashboard-third .weather-meta small { display:inline-block !important; width:55% !important; text-align:right !important; vertical-align:middle !important; white-space:nowrap !important; }
+    html.old-ios-safari .dashboard-third .weather-meta strong { display:inline-block !important; width:45% !important; text-align:left !important; vertical-align:middle !important; white-space:nowrap !important; }
     html.old-ios-safari .dashboard-third > .glucose { min-height:330px !important; background:linear-gradient(145deg, rgba(28,39,53,.98), rgba(17,24,34,.98)) !important; }
     html.old-ios-safari .dashboard-third > .glucose .chart-wrap { display:block !important; width:100% !important; min-height:220px !important; height:auto !important; margin:0 !important; padding:0 !important; }
     html.old-ios-safari .dashboard-third > .glucose .chart { display:block !important; width:100% !important; height:220px !important; min-height:220px !important; }
@@ -116,10 +118,10 @@
     html.old-ios-safari .dashboard-third > .glucose .chart .reading-dot.good { fill:#78a982; }
     html.old-ios-safari .dashboard-third > .glucose .chart .reading-dot.low { fill:#d95757; }
     html.old-ios-safari .dashboard-third > .glucose .chart .reading-dot.high { fill:#d6ad4d; }
-    html.old-ios-safari .dashboard-third > .glucose .glucose-copy { display:block !important; width:100% !important; min-width:0 !important; text-align:right !important; }
-    html.old-ios-safari .dashboard-third > .glucose .reading-row { display:block !important; text-align:right !important; }
-    html.old-ios-safari .dashboard-third > .glucose .reading-row strong { display:inline-block !important; font-size:64px !important; }
-    html.old-ios-safari .dashboard-third > .glucose .trend { display:inline-block !important; width:54px !important; height:54px !important; }
+    html.old-ios-safari .dashboard-third > .glucose .glucose-copy { display:block !important; width:100% !important; min-width:0 !important; text-align:center !important; }
+    html.old-ios-safari .dashboard-third > .glucose .reading-row { display:block !important; text-align:center !important; white-space:normal !important; }
+    html.old-ios-safari .dashboard-third > .glucose .reading-row strong { display:block !important; font-size:64px !important; }
+    html.old-ios-safari .dashboard-third > .glucose .trend { display:block !important; width:54px !important; height:54px !important; margin:8px auto 0 !important; }
     html.old-ios-safari .dashboard-dots, html.old-ios-safari .wake-lock-button { display:none !important; }
   </style>
 </head>
@@ -209,6 +211,6 @@
 
   </main>
   <button id="wakeLockButton" class="wake-lock-button" type="button" aria-label="Не выключать экран" title="Не выключать экран" hidden>☀</button>
-  <script src="app-clock-weather-fix37.js?v=refresh-diagnostics8"></script>
+  <script src="app-clock-weather-fix37.js?v=layout-polish6"></script>
 </body>
 </html>
