@@ -1,6 +1,6 @@
 /* ES5-style client code for older Safari/iPad browsers. */
 (function () {
-  var APP_VERSION = '2027-01-01-refresh-diagnostics2';
+  var APP_VERSION = '2027-01-01-refresh-diagnostics6';
   var hourHand = document.getElementById('hourHand');
   var minuteHand = document.getElementById('minuteHand');
   var secondHand = document.getElementById('secondHand');
@@ -98,6 +98,10 @@
   var clientLogEvents = [];
   var clientLogFlushTimer = null;
   var clientLogDebounceTimer = null;
+  var diagnosticsOverlay = null;
+  var diagnosticsEnvironment = null;
+  var diagnosticsLayout = null;
+  var diagnosticsLastTouchAt = 0;
   var glucoseRequestInFlight = false;
   var glucoseLastRequestAt = 0;
   var glucoseLastResponseAt = 0;
@@ -133,6 +137,277 @@
       boxes[names[i]] = { x: Math.round(rect.left), y: Math.round(rect.top), w: Math.round(rect.width), h: Math.round(rect.height) };
     }
     return boxes;
+  }
+
+  /* The weather card is the intentionally unobtrusive entry point for a
+     field diagnostic.  It is built with plain DOM/CSS and ES5 syntax so the
+     same screen works on the iOS 9/10 Safari devices we are trying to inspect.
+     The overlay is user-triggered only; it never changes the dashboard or
+     starts a polling loop. */
+  function diagnosticRound(value) {
+    var n = Number(value);
+    return isFinite(n) ? Math.round(n) : 0;
+  }
+  function diagnosticText(value, limit) {
+    var text = value === null || typeof value === 'undefined' ? '—' : String(value);
+    text = text.replace(/[\r\n]+/g, ' ');
+    return text.length > (limit || 180) ? text.slice(0, limit || 180) + '…' : text;
+  }
+  function diagnosticClassName(node) {
+    var value = '';
+    try { value = node && node.getAttribute ? node.getAttribute('class') : ''; } catch (e) {}
+    if (!value && node) {
+      try { value = typeof node.className === 'string' ? node.className : ''; } catch (e2) {}
+    }
+    return String(value || '').replace(/\s+/g, '.');
+  }
+  function diagnosticToken(node) {
+    if (!node) return '—';
+    var tag = String(node.tagName || 'node').toLowerCase();
+    var id = node.id ? '#' + diagnosticText(node.id, 48) : '';
+    var cls = diagnosticClassName(node);
+    if (cls) cls = '.' + diagnosticText(cls, 90);
+    return tag + id + cls;
+  }
+  function diagnosticCompactToken(node) {
+    var token = diagnosticToken(node);
+    return token.replace(/\.card\./g, '.').replace(/\.card$/g, '').replace('main.dashboard.dashboard-third', 'main.dashboard-third');
+  }
+  function diagnosticPath(node, root) {
+    var parts = [], current = node, guard = 0;
+    while (current && guard++ < 12) {
+      parts.unshift(diagnosticToken(current));
+      if (current === root) break;
+      current = current.parentNode;
+    }
+    return parts.join(' > ');
+  }
+  function diagnosticCss(node, name, fallback) {
+    try {
+      var style = window.getComputedStyle ? window.getComputedStyle(node, null) : null;
+      if (style && style[name] !== null && typeof style[name] !== 'undefined' && style[name] !== '') return style[name];
+    } catch (e) {}
+    return fallback || '—';
+  }
+  function diagnosticHasMeaningfulIdentity(node, root) {
+    if (!node) return false;
+    if (node === root) return true;
+    var tag = String(node.tagName || '').toLowerCase();
+    var cls = diagnosticClassName(node);
+    var id = node.id || '';
+    var role = node.getAttribute && (node.getAttribute('role') || node.getAttribute('aria-label'));
+    if (id || cls || role) return true;
+    return tag === 'svg' || tag === 'canvas' || tag === 'img';
+  }
+  function collectDiagnosticElements(root) {
+    var result = [], hidden = 0, hiddenItems = [], all, i, node, rect, display, visibility, token, parent, depth;
+    if (!root || !root.getElementsByTagName) return { items: result, hidden: hidden, hiddenItems: hiddenItems };
+    all = [root];
+    var descendants = root.getElementsByTagName('*');
+    for (i = 0; i < descendants.length; i++) all.push(descendants[i]);
+    for (i = 0; i < all.length; i++) {
+      node = all[i];
+      if (!diagnosticHasMeaningfulIdentity(node, root)) continue;
+      display = diagnosticCss(node, 'display', '—');
+      visibility = diagnosticCss(node, 'visibility', '—');
+      if (display === 'none' || visibility === 'hidden' || node.hidden) { hidden++; hiddenItems.push(diagnosticToken(node)); continue; }
+      rect = node.getBoundingClientRect ? node.getBoundingClientRect() : { left: 0, top: 0, width: 0, height: 0 };
+      if (!rect.width && !rect.height && node !== root) continue;
+      token = diagnosticToken(node);
+      parent = node.parentNode;
+      depth = 0;
+      while (parent && parent !== root && depth < 8) { depth++; parent = parent.parentNode; }
+      result.push({
+        token: token,
+        depth: depth,
+        parent: diagnosticCompactToken(node.parentNode),
+        path: diagnosticPath(node, root),
+        x: diagnosticRound(rect.left), y: diagnosticRound(rect.top),
+        w: diagnosticRound(rect.width), h: diagnosticRound(rect.height),
+        offset: diagnosticRound(node.offsetLeft) + ',' + diagnosticRound(node.offsetTop),
+        scroll: diagnosticRound(node.scrollWidth) + 'x' + diagnosticRound(node.scrollHeight),
+        display: diagnosticText(display, 18),
+        position: diagnosticText(diagnosticCss(node, 'position', '—'), 18),
+        overflow: diagnosticText(diagnosticCss(node, 'overflow', '—'), 18),
+        z: diagnosticText(diagnosticCss(node, 'zIndex', '—'), 12),
+        transform: diagnosticText(diagnosticCss(node, 'transform', 'none'), 44)
+      });
+    }
+    return { items: result, hidden: hidden, hiddenItems: hiddenItems };
+  }
+  function diagnosticWebGL() {
+    var result = { available: false, vendor: '—', renderer: '—', version: '—', shading: '—' }, canvas, gl, info;
+    try {
+      canvas = document.createElement('canvas');
+      gl = canvas.getContext && (canvas.getContext('webgl') || canvas.getContext('experimental-webgl'));
+      if (!gl) return result;
+      result.available = true;
+      result.version = diagnosticText(gl.getParameter(gl.VERSION), 100);
+      result.shading = diagnosticText(gl.getParameter(gl.SHADING_LANGUAGE_VERSION), 100);
+      info = gl.getExtension && gl.getExtension('WEBGL_debug_renderer_info');
+      if (info) {
+        result.vendor = diagnosticText(gl.getParameter(info.UNMASKED_VENDOR_WEBGL), 100);
+        result.renderer = diagnosticText(gl.getParameter(info.UNMASKED_RENDERER_WEBGL), 140);
+      } else {
+        result.vendor = diagnosticText(gl.getParameter(gl.VENDOR), 100);
+        result.renderer = diagnosticText(gl.getParameter(gl.RENDERER), 140);
+      }
+    } catch (e) { result.error = diagnosticText(e && e.message || e, 100); }
+    return result;
+  }
+  function diagnosticEngine() {
+    var ua = userAgent;
+    if (/AppleWebKit/i.test(ua)) return /(?:iPad|iPhone|iPod)/i.test(ua) ? 'WebKit (iOS Safari)' : 'WebKit';
+    if (/Gecko\//i.test(ua)) return 'Gecko';
+    if (/Trident\//i.test(ua)) return 'Trident';
+    if (/Presto/i.test(ua)) return 'Presto';
+    return 'не определён';
+  }
+  function diagnosticBool(value) { return value ? 'да' : 'нет'; }
+  function diagnosticConnection() {
+    var connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+    if (!connection) return 'нет API';
+    return 'type=' + diagnosticText(connection.type, 24) +
+      ' effective=' + diagnosticText(connection.effectiveType, 16) +
+      ' down=' + diagnosticText(connection.downlink, 16) +
+      ' rtt=' + diagnosticText(connection.rtt, 16) +
+      ' save=' + diagnosticText(connection.saveData, 8);
+  }
+  function diagnosticSupports(property, value) {
+    try {
+      return window.CSS && window.CSS.supports ? diagnosticBool(window.CSS.supports(property, value)) : 'нет API';
+    } catch (e) { return 'ошибка'; }
+  }
+  function diagnosticStorageAvailable() {
+    try {
+      return !!window.localStorage;
+    } catch (e) { return false; }
+  }
+  function buildDiagnosticSnapshot() {
+    var viewport = getViewportBox(), root = dashboardThird || document.querySelector('.dashboard');
+    var rawWidth = window.innerWidth || document.documentElement.clientWidth || 0;
+    var rawHeight = window.innerHeight || document.documentElement.clientHeight || 0;
+    var screenWidth = 0, screenHeight = 0, screenAvailWidth = 0, screenAvailHeight = 0;
+    try {
+      screenWidth = window.screen ? window.screen.width : 0;
+      screenHeight = window.screen ? window.screen.height : 0;
+      screenAvailWidth = window.screen ? window.screen.availWidth : 0;
+      screenAvailHeight = window.screen ? window.screen.availHeight : 0;
+    } catch (e) {}
+    var visualWidth = '—', visualHeight = '—', visualScale = '—';
+    try {
+      if (window.visualViewport) {
+        visualWidth = diagnosticRound(window.visualViewport.width);
+        visualHeight = diagnosticRound(window.visualViewport.height);
+        visualScale = diagnosticRound(window.visualViewport.scale);
+      }
+    } catch (e2) {}
+    var webgl = diagnosticWebGL(), rootRect = root && root.getBoundingClientRect ? root.getBoundingClientRect() : null;
+    var items = collectDiagnosticElements(root), env = [], layout = [], now = new Date();
+    var timestamp = now.toISOString ? now.toISOString() : now.toString();
+    var timezone = '';
+    try { timezone = window.Intl && window.Intl.DateTimeFormat ? window.Intl.DateTimeFormat().resolvedOptions().timeZone : ''; } catch (e3) {}
+    env.push('ДИАГНОСТИКА · ' + timestamp);
+    env.push('Тап по погоде открывает/закрывает этот экран · версия ' + APP_VERSION);
+    env.push('URL: ' + diagnosticText((location && location.href || '').split('?')[0], 160));
+    env.push('UA: ' + diagnosticText(navigator.userAgent, 220));
+    env.push('platform=' + diagnosticText(navigator.platform, 60) + ' vendor=' + diagnosticText(navigator.vendor, 60));
+    env.push('engine=' + diagnosticEngine() + ' app=' + diagnosticText(navigator.appName, 40) + ' appVer=' + diagnosticText(navigator.appVersion, 80));
+    env.push('iPad/iPhone=' + diagnosticBool(touchAppleDevice) + ' oldSafari=' + diagnosticBool(oldIosSafari) + ' grid=' + diagnosticBool(gridSupported));
+    env.push('viewport(normalized)=' + diagnosticRound(viewport.width) + 'x' + diagnosticRound(viewport.height) + ' landscape=' + diagnosticBool(viewport.landscape));
+    env.push('viewport(raw)=' + diagnosticRound(rawWidth) + 'x' + diagnosticRound(rawHeight) + ' visual=' + visualWidth + 'x' + visualHeight + ' scale=' + visualScale);
+    env.push('screen=' + diagnosticRound(screenWidth) + 'x' + diagnosticRound(screenHeight) + ' avail=' + diagnosticRound(screenAvailWidth) + 'x' + diagnosticRound(screenAvailHeight) + ' dpr=' + diagnosticText(window.devicePixelRatio || 1, 12));
+    env.push('orientation=' + diagnosticText(window.orientation, 20) + ' document=' + diagnosticText(document.compatMode, 20) + ' ready=' + diagnosticText(document.readyState, 20));
+    env.push('online=' + diagnosticBool(navigator.onLine !== false) + ' visibility=' + diagnosticText(document.visibilityState || (document.hidden ? 'hidden' : 'visible'), 20) + ' focus=' + diagnosticBool(document.hasFocus ? document.hasFocus() : true));
+    env.push('language=' + diagnosticText(navigator.language, 30) + ' languages=' + diagnosticText(navigator.languages && navigator.languages.join ? navigator.languages.join(',') : '—', 80) + ' tz=' + diagnosticText(timezone, 50));
+    env.push('touch=' + diagnosticText(navigator.maxTouchPoints || 0, 12) + ' cores=' + diagnosticText(navigator.hardwareConcurrency, 12) + ' memory=' + diagnosticText(navigator.deviceMemory, 12));
+    env.push('connection: ' + diagnosticConnection());
+    env.push('CSS grid=' + diagnosticSupports('display', 'grid') + ' flex=' + diagnosticSupports('display', 'flex') + ' transform=' + diagnosticSupports('transform', 'scale(1)') + ' svg=' + diagnosticBool(!!document.createElementNS));
+    env.push('WebGL=' + diagnosticBool(webgl.available) + ' vendor=' + webgl.vendor);
+    env.push('renderer=' + webgl.renderer);
+    env.push('GL version=' + webgl.version + ' shading=' + webgl.shading + (webgl.error ? ' error=' + webgl.error : ''));
+    env.push('serviceWorker=' + diagnosticBool('serviceWorker' in navigator) + ' controller=' + diagnosticBool(!!(navigator.serviceWorker && navigator.serviceWorker.controller)) + ' storage=' + diagnosticBool(diagnosticStorageAvailable()));
+    env.push('dashboard=' + currentDashboard + ' root=' + (root ? diagnosticToken(root) : 'нет') + ' rootRect=' + (rootRect ? diagnosticRound(rootRect.left) + ',' + diagnosticRound(rootRect.top) + ' ' + diagnosticRound(rootRect.width) + 'x' + diagnosticRound(rootRect.height) : '—'));
+    env.push('glucose: points=' + (latestData && latestData.points && latestData.points.length || 0) + ' current=' + (latestData && latestData.current && latestData.current.value !== null && typeof latestData.current.value !== 'undefined' ? latestData.current.value : '—') + ' ageMs=' + (latestData ? glucoseAgeMs(latestData) : '—') + ' period=' + selectedHours + 'h');
+    env.push('poll: inFlight=' + diagnosticBool(glucoseRequestInFlight) + ' failures=' + glucoseConsecutiveFailures + ' lastRequest=' + diagnosticText(glucoseLastRequestAt, 20) + ' updated=' + diagnosticText(updatedLabel && updatedLabel.textContent, 60));
+    layout.push('ОБЪЕКТЫ · каждый видимый id/class · x,y,w,h=экранные пиксели; d=глубина; p=родитель');
+    layout.push('count=' + items.items.length + ' hidden=' + items.hidden + ' root=' + (root ? diagnosticPath(root, root) : '—'));
+    if (items.hiddenItems && items.hiddenItems.length) layout.push('hidden: ' + items.hiddenItems.join(', '));
+    for (var i = 0; i < items.items.length; i++) {
+      var item = items.items[i];
+      var extra = '';
+      if (item.overflow !== 'visible') extra += ' ov=' + item.overflow;
+      if (item.z !== 'auto') extra += ' z=' + item.z;
+      if (item.transform !== 'none') extra += ' tr=' + item.transform;
+      if (item.depth < 2) extra += ' off=' + item.offset + ' scr=' + item.scroll;
+      layout.push('[' + (i + 1) + '] d' + item.depth + ' ' + diagnosticText(item.token.replace(/\.card\./g, '.').replace(/\.card$/g, '').replace('main.dashboard.dashboard-third', 'main.dashboard-third'), 70) + ' ' + item.x + ',' + item.y + ' ' + item.w + 'x' + item.h + ' ' + item.display + '/' + item.position + ' p=' + item.parent + extra);
+    }
+    return { environment: env.join('\n'), layout: layout.join('\n'), count: items.items.length };
+  }
+  function refreshDiagnosticOverlay() {
+    if (!diagnosticsOverlay || diagnosticsOverlay.style.display === 'none') return;
+    var snapshot = buildDiagnosticSnapshot();
+    diagnosticsEnvironment.textContent = snapshot.environment;
+    diagnosticsLayout.textContent = snapshot.layout;
+  }
+  function closeDiagnosticOverlay() {
+    if (!diagnosticsOverlay) return;
+    diagnosticsOverlay.style.display = 'none';
+    recordClientEvent('diagnostics-close', {});
+  }
+  function openDiagnosticOverlay() {
+    if (!diagnosticsOverlay) {
+      var overlay = document.createElement('div'), panel = document.createElement('div'), header = document.createElement('div');
+      var title = document.createElement('strong'), close = document.createElement('button'), hint = document.createElement('span');
+      var grid = document.createElement('div'), env = document.createElement('pre'), layout = document.createElement('pre');
+      overlay.className = 'diagnostic-overlay';
+      overlay.style.position = 'fixed'; overlay.style.left = '0'; overlay.style.top = '0'; overlay.style.right = '0'; overlay.style.bottom = '0';
+      overlay.style.zIndex = '2147483647'; overlay.style.backgroundColor = 'rgba(0,0,0,.84)'; overlay.style.color = '#fff';
+      overlay.style.fontFamily = 'Arial,Helvetica,sans-serif'; overlay.style.fontSize = '12px'; overlay.style.lineHeight = '1.2';
+      overlay.style.overflow = 'hidden'; overlay.style.boxSizing = 'border-box';
+      panel.className = 'diagnostic-panel';
+      panel.style.position = 'absolute'; panel.style.left = '8px'; panel.style.right = '8px'; panel.style.top = '8px'; panel.style.bottom = '8px';
+      panel.style.backgroundColor = '#101a27'; panel.style.border = '2px solid #e8f4ff'; panel.style.borderRadius = '12px'; panel.style.boxSizing = 'border-box'; panel.style.overflow = 'hidden';
+      header.style.height = '38px'; header.style.padding = '7px 8px 4px'; header.style.boxSizing = 'border-box'; header.style.borderBottom = '1px solid #55718c'; header.style.whiteSpace = 'nowrap';
+      title.textContent = 'ДИАГНОСТИКА ЭКРАНА'; title.style.fontSize = '15px'; title.style.color = '#fff'; title.style.letterSpacing = '.3px';
+      hint.textContent = '  ·  сфотографируйте этот экран'; hint.style.color = '#b7d5eb'; hint.style.fontSize = '11px';
+      close.type = 'button'; close.textContent = 'ЗАКРЫТЬ'; close.style.cssFloat = 'right'; close.style.fontSize = '11px'; close.style.fontWeight = 'bold'; close.style.color = '#101a27'; close.style.backgroundColor = '#d7efff'; close.style.border = '1px solid #fff'; close.style.borderRadius = '5px'; close.style.padding = '4px 8px';
+      close.onclick = function (event) { if (event && event.stopPropagation) event.stopPropagation(); closeDiagnosticOverlay(); };
+      header.appendChild(title); header.appendChild(hint); header.appendChild(close);
+      grid.style.position = 'absolute'; grid.style.left = '8px'; grid.style.right = '8px'; grid.style.top = '43px'; grid.style.bottom = '8px'; grid.style.display = 'table'; grid.style.width = 'calc(100% - 16px)'; grid.style.tableLayout = 'fixed';
+      env.style.display = 'table-cell'; env.style.width = '42%'; env.style.height = '100%'; env.style.padding = '6px 8px 4px 2px'; env.style.boxSizing = 'border-box'; env.style.verticalAlign = 'top'; env.style.overflow = 'hidden'; env.style.whiteSpace = 'pre-wrap'; env.style.wordWrap = 'break-word'; env.style.fontFamily = 'Menlo,Consolas,monospace'; env.style.fontSize = '10px'; env.style.lineHeight = '1.16'; env.style.color = '#fff'; env.style.margin = '0';
+      layout.style.display = 'table-cell'; layout.style.width = '58%'; layout.style.height = '100%'; layout.style.padding = '6px 2px 4px 8px'; layout.style.boxSizing = 'border-box'; layout.style.verticalAlign = 'top'; layout.style.overflow = 'hidden'; layout.style.whiteSpace = 'pre'; layout.style.fontFamily = 'Menlo,Consolas,monospace'; layout.style.fontSize = '10px'; layout.style.lineHeight = '1.08'; layout.style.color = '#eaf7ff'; layout.style.margin = '0';
+      grid.appendChild(env); grid.appendChild(layout); panel.appendChild(header); panel.appendChild(grid); overlay.appendChild(panel); document.body.appendChild(overlay);
+      overlay.onclick = function (event) { if (event && event.target === overlay) closeDiagnosticOverlay(); };
+      diagnosticsOverlay = overlay; diagnosticsEnvironment = env; diagnosticsLayout = layout;
+    }
+    diagnosticsOverlay.style.display = 'block';
+    refreshDiagnosticOverlay();
+    recordClientEvent('diagnostics-open', { layoutCount: diagnosticsLayout ? diagnosticsLayout.textContent.split('\n').length : 0, viewport: getViewportBox() });
+    queueClientLogFlush(0);
+  }
+  function toggleDiagnosticOverlay(event) {
+    var now = new Date().getTime();
+    if (event && event.type === 'touchend') diagnosticsLastTouchAt = now;
+    if (event && event.type === 'click' && now - diagnosticsLastTouchAt < 700) return;
+    if (event && event.preventDefault) event.preventDefault();
+    if (diagnosticsOverlay && diagnosticsOverlay.style.display !== 'none') closeDiagnosticOverlay();
+    else openDiagnosticOverlay();
+  }
+  function setupWeatherDiagnostics() {
+    var card = dashboardThird && dashboardThird.querySelector ? dashboardThird.querySelector('.weather-card') : null;
+    if (!card || !card.addEventListener) return;
+    card.setAttribute('role', 'button'); card.setAttribute('tabindex', '0');
+    card.setAttribute('aria-label', 'Погода. Нажмите для диагностики экрана');
+    card.setAttribute('data-diagnostics-trigger', 'weather');
+    card.addEventListener('touchend', toggleDiagnosticOverlay, false);
+    card.addEventListener('click', toggleDiagnosticOverlay, false);
+    card.addEventListener('keydown', function (event) {
+      var key = event && (event.key || event.keyCode);
+      if (key === 'Enter' || key === ' ' || key === 13 || key === 32) toggleDiagnosticOverlay(event);
+    }, false);
+    window.addEventListener('resize', refreshDiagnosticOverlay, false);
+    window.addEventListener('orientationchange', refreshDiagnosticOverlay, false);
   }
   function clientContext() {
     var viewport = getViewportBox();
@@ -244,6 +519,7 @@
   }
 
   setupThirdDashboard();
+  setupWeatherDiagnostics();
 
   /* Keep the display awake while the dashboard is open. The feature is
      deliberately optional so old Safari/iPad engines continue to work. */
