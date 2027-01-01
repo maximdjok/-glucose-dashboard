@@ -546,37 +546,24 @@
     });
   }
   function renderChart(data) {
-    var end = new Date().getTime(), start = end - selectedHours * 3600000, points = [], noDataPoints = [], i, point, value;
+    var end = new Date().getTime(), start = end - selectedHours * 3600000, points = [], i, point, value, time, duplicate;
+    /* The server response is the source of truth.  Do not manufacture chart
+       points for delivery gaps or for an empty window.  Older cached payloads
+       could contain the same timestamp more than once, so collapse those
+       duplicates before drawing; the last value is the one the server kept. */
     if (data && data.points) for (i = 0; i < data.points.length; i++) {
-      point = data.points[i];
-      if (point.time < start || point.time > end) continue;
-      value = Number(point.value);
-      if (point.noData || !isFinite(value)) noDataPoints.push(point);
-      else points.push({ value: value, time: Number(point.time), direction: point.direction || null });
-    }
-    // Make delivery gaps explicit. Gluroo can backfill these readings later;
-    // until then the plot shows a visible no-data marker instead of silently
-    // connecting two unrelated samples.
-    if (points.length > 1) {
-      var intervalMs = Number(data && data.estimatedIntervalMs) || 5 * 60 * 1000;
-      var gapLimit = Math.max(intervalMs * 1.5, 10 * 60 * 1000);
-      var gapMarkers = [];
-      for (i = 1; i < points.length; i++) {
-        var gap = points[i].time - points[i - 1].time;
-        if (gap > gapLimit) {
-          var markerTime = points[i - 1].time + intervalMs;
-          while (markerTime < points[i].time && gapMarkers.length < 48) {
-            gapMarkers.push({ time: markerTime, noData: true });
-            markerTime += intervalMs;
-          }
-        }
+      point = data.points[i] || {};
+      time = Number(point.time); value = Number(point.value);
+      if (point.noData || !isFinite(time) || !isFinite(value) || time < start || time > end) continue;
+      duplicate = -1;
+      for (var existing = 0; existing < points.length; existing++) {
+        if (points[existing].time === time) { duplicate = existing; break; }
       }
-      noDataPoints = noDataPoints.concat(gapMarkers);
+      var realPoint = { value: value, time: time, direction: point.direction || null };
+      if (duplicate >= 0) points[duplicate] = realPoint;
+      else points.push(realPoint);
     }
-    /* A connected client must never render an unexplained empty plot.  If the
-       server has no Gluroo readings in the selected window, draw an explicit
-       no-data marker in the middle of the scale. */
-    if (!points.length && !noDataPoints.length) noDataPoints.push({ time: end, noData: true });
+    points.sort(function (a, b) { return a.time - b.time; });
     var width = 560, height = 220, dataMin = 80, dataMax = 130;
     for (i = 0; i < points.length; i++) { dataMin = Math.min(dataMin, points[i].value); dataMax = Math.max(dataMax, points[i].value); }
     dataMin = Math.min(dataMin, 80); dataMax = Math.max(dataMax, 130);
@@ -591,12 +578,31 @@
     if (max <= min) max = min + 10;
     function x(t) { return Math.max(0, Math.min(width, ((t - start) / (end - start)) * width)); }
     function y(v) { return Math.max(8, Math.min(height - 8, height - ((v - min) / (max - min)) * height)); }
-    var path = '', pathOpen = false;
+    /* Keep a visible break where Gluroo did not deliver a reading.  A single
+       path across that interval would visually imply values the server never
+       received.  Each filled segment is built only from real points. */
+    var intervalMs = Number(data && data.estimatedIntervalMs) || 5 * 60 * 1000;
+    var gapLimit = Math.max(intervalMs * 1.5, 10 * 60 * 1000);
+    var segments = [], segment = [];
     for (i = 0; i < points.length; i++) {
-      path += (pathOpen ? ' L ' : 'M ') + x(points[i].time).toFixed(1) + ' ' + y(points[i].value).toFixed(1);
-      pathOpen = true;
+      if (segment.length && points[i].time - segment[segment.length - 1].time > gapLimit) {
+        segments.push(segment); segment = [];
+      }
+      segment.push(points[i]);
     }
-    chartArea.setAttribute('d', path ? path + ' L ' + width + ' ' + height + ' L 0 ' + height + ' Z' : '');
+    if (segment.length) segments.push(segment);
+    var path = '', areaPath = '';
+    for (var segmentIndex = 0; segmentIndex < segments.length; segmentIndex++) {
+      var currentSegment = segments[segmentIndex], segmentPath = '';
+      for (i = 0; i < currentSegment.length; i++) {
+        segmentPath += (i ? ' L ' : 'M ') + x(currentSegment[i].time).toFixed(1) + ' ' + y(currentSegment[i].value).toFixed(1);
+      }
+      path += segmentPath;
+      if (currentSegment.length > 1) {
+        areaPath += segmentPath + ' L ' + x(currentSegment[currentSegment.length - 1].time).toFixed(1) + ' ' + height + ' L ' + x(currentSegment[0].time).toFixed(1) + ' ' + height + ' Z ';
+      }
+    }
+    chartArea.setAttribute('d', areaPath);
     var upperY = y(130), lowerY = y(80);
     if (targetBand) { targetBand.setAttribute('y', upperY.toFixed(1)); targetBand.setAttribute('height', Math.max(0, lowerY - upperY).toFixed(1)); }
     var highZone = document.querySelector('#high-zone rect'), goodZone = document.querySelector('#good-zone rect'), lowZone = document.querySelector('#low-zone rect');
@@ -614,9 +620,6 @@
     for (i = 0; i < points.length; i++) {
       var tone = points[i].value < 80 ? 'low' : (points[i].value > 130 ? 'high' : 'good');
       dots += '<circle class="reading-dot ' + tone + '" data-value="' + points[i].value + '" data-time="' + points[i].time + '" cx="' + x(points[i].time).toFixed(1) + '" cy="' + y(points[i].value).toFixed(1) + '" r="5" />';
-    }
-    for (i = 0; i < noDataPoints.length; i++) {
-      dots += '<circle class="reading-dot no-data" data-value="no-data" data-time="' + noDataPoints[i].time + '" cx="' + x(noDataPoints[i].time).toFixed(1) + '" cy="' + y((min + max) / 2).toFixed(1) + '" r="6" />';
     }
     glucoseDots.innerHTML = dots;
     var chartSvg = document.querySelector('.chart');

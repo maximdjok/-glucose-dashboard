@@ -1,12 +1,12 @@
 CACHE MANIFEST
-# glucose-dashboard offline shell layout-polish8
+# glucose-dashboard offline shell real-points1
 
 CACHE:
 /
 /index.html
-/legacy.css?v=layout-polish8
-/styles-clock-weather-fix37.css?v=layout-polish8
-/app-clock-weather-fix37.js?v=layout-polish8
+/legacy.css?v=real-points1
+/styles-clock-weather-fix37.css?v=real-points1
+/app-clock-weather-fix37.js?v=real-points1
 /manifest.webmanifest
 /icon.svg?v=monitor1
 /icon-180.png?v=monitor1

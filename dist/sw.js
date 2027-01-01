@@ -1,11 +1,11 @@
 /* Network-first navigation with a cached shell for offline reopening. */
-var SHELL_CACHE = 'glucose-dashboard-shell-layout-polish8';
+var SHELL_CACHE = 'glucose-dashboard-shell-real-points1';
 var SHELL = [
   '/',
   '/index.html',
-  '/legacy.css?v=layout-polish8',
-  '/styles-clock-weather-fix37.css?v=layout-polish8',
-  '/app-clock-weather-fix37.js?v=layout-polish8',
+  '/legacy.css?v=real-points1',
+  '/styles-clock-weather-fix37.css?v=real-points1',
+  '/app-clock-weather-fix37.js?v=real-points1',
   '/manifest.webmanifest',
   '/icon.svg?v=monitor1',
   '/icon-180.png?v=monitor1',
