@@ -1,6 +1,6 @@
 /* ES5-style client code for older Safari/iPad browsers. */
 (function () {
-  var APP_VERSION = '2027-01-01-refresh-diagnostics7';
+  var APP_VERSION = '2027-01-01-refresh-diagnostics8';
   var hourHand = document.getElementById('hourHand');
   var minuteHand = document.getElementById('minuteHand');
   var secondHand = document.getElementById('secondHand');
@@ -391,6 +391,11 @@
   }
   function refreshDiagnosticOverlay() {
     if (!diagnosticsOverlay || diagnosticsOverlay.style.display === 'none') return;
+    var diagnosticViewport = getViewportBox();
+    if (diagnosticsLayout) {
+      diagnosticsLayout.style.fontSize = diagnosticViewport.width < 900 ? '8px' : '10px';
+      diagnosticsLayout.style.lineHeight = diagnosticViewport.width < 900 ? '1.02' : '1.08';
+    }
     var snapshot = buildDiagnosticSnapshot();
     diagnosticsEnvironment.textContent = snapshot.environment;
     diagnosticsLayout.textContent = snapshot.layout;
