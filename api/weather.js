@@ -5,6 +5,7 @@ module.exports = async function (req, res) {
     var response = await fetch(UPSTREAM);
     var body = await response.text();
     res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=600, stale-while-revalidate=120');
+    res.setHeader('Content-Encoding', 'identity');
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.status(response.status).send(body);
   } catch (error) {

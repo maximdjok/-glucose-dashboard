@@ -78,7 +78,10 @@ module.exports = async function (req, res) {
     data.cached = !!data.cached;
     data.refreshError = !!data.refreshError;
     data.stale = !!data.stale;
-    data.transportOk = data.transportOk !== false;
+    /* This flag is for diagnostics only: it is the worker/Gluroo leg, not the
+       user's browser connection.  Keep it truthful when a cached response was
+       returned after an upstream refresh failure. */
+    data.transportOk = data.transportOk !== false && !data.refreshError;
     var latestAgeMs = latestTime > 0 ? Math.max(0, now - latestTime) : null;
     console.log('glucose-api', JSON.stringify({
       status: response.status,
@@ -96,6 +99,10 @@ module.exports = async function (req, res) {
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0');
     res.setHeader('CDN-Cache-Control', 'no-store');
     res.setHeader('Vercel-CDN-Cache-Control', 'no-store');
+    /* Old iOS WebKit versions used by the wall iPads do not reliably decode
+       Vercel's Brotli transfer for dynamic JSON.  Explicit identity keeps the
+       legacy response plain while modern clients continue to work normally. */
+    res.setHeader('Content-Encoding', 'identity');
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.status(response.status).send(body);
   } catch (error) {
