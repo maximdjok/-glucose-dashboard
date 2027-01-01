@@ -4172,3 +4172,86 @@ html.old-ios-safari .dashboard-third:not([data-orientation]) > .glucose .glucose
   vertical-align: middle !important;
   white-space: nowrap !important;
 }
+
+/* Layout-polish7: make the weather facts and weekday row readable on the
+   1024x768 iPad canvas.  Keep the shared label/value guide, but give each row
+   enough line height and let the whole stack stay vertically centred. */
+.dashboard-third[data-orientation="landscape"] > .weather-card .weather-meta > div {
+  margin-bottom: 12px !important;
+  line-height: 1.2 !important;
+}
+.dashboard-third[data-orientation="landscape"] > .weather-card .weather-meta small {
+  font-size: 15px !important;
+  line-height: 1.2 !important;
+}
+.dashboard-third[data-orientation="landscape"] > .weather-card .weather-meta strong {
+  font-size: 21px !important;
+  line-height: 1.2 !important;
+}
+.dashboard-third[data-orientation="landscape"] > .date-card .week span {
+  padding: 5px 1px !important;
+  font-size: 15px !important;
+  line-height: 1.1 !important;
+}
+.dashboard-third[data-legacy-layout="true"] > .weather-card .weather-meta > div {
+  margin-bottom: 12px !important;
+  line-height: 1.2 !important;
+}
+.dashboard-third[data-legacy-layout="true"] > .weather-card .weather-meta > div:last-child {
+  margin-bottom: 0 !important;
+}
+.dashboard-third[data-legacy-layout="true"] > .weather-card .weather-meta small {
+  font-size: 15px !important;
+  line-height: 1.2 !important;
+}
+.dashboard-third[data-legacy-layout="true"] > .weather-card .weather-meta strong {
+  font-size: 21px !important;
+  line-height: 1.2 !important;
+}
+.dashboard-third[data-legacy-layout="true"] > .date-card .week span {
+  padding: 5px 0 !important;
+  font-size: 15px !important;
+  line-height: 1.1 !important;
+}
+
+/* Compact 4:3 landscape rules have two data attributes and therefore outrank
+   the general landscape selectors above.  Repeat the final contract at that
+   specificity so an iPad-sized viewport cannot shrink the facts back down or
+   pin the stack to the bottom edge. */
+.dashboard-third[data-layout][data-orientation="landscape"] > .weather-card .weather-meta {
+  top: 50% !important;
+  bottom: auto !important;
+  transform: translateY(-50%) !important;
+  -webkit-transform: translateY(-50%) !important;
+}
+.dashboard-third[data-layout][data-orientation="landscape"] > .weather-card .weather-meta > div {
+  margin-bottom: 12px !important;
+  line-height: 1.2 !important;
+}
+.dashboard-third[data-layout][data-orientation="landscape"] > .weather-card .weather-meta > div:last-child {
+  margin-bottom: 0 !important;
+}
+.dashboard-third[data-layout][data-orientation="landscape"] > .weather-card .weather-meta small {
+  font-size: 15px !important;
+  line-height: 1.2 !important;
+}
+.dashboard-third[data-layout][data-orientation="landscape"] > .weather-card .weather-meta strong {
+  font-size: 21px !important;
+  line-height: 1.2 !important;
+}
+
+/* Apply the same readable type scale to the single-column iPad/iPhone layout;
+   the available card height still leaves room for the centred three-row stack. */
+.dashboard-third[data-orientation="portrait"] > .weather-card .weather-meta small {
+  font-size: 15px !important;
+  line-height: 1.2 !important;
+}
+.dashboard-third[data-orientation="portrait"] > .weather-card .weather-meta strong {
+  font-size: 21px !important;
+  line-height: 1.2 !important;
+}
+.dashboard-third[data-orientation="portrait"] > .date-card .week span {
+  font-size: 15px !important;
+  line-height: 1.1 !important;
+  padding: 5px 1px !important;
+}

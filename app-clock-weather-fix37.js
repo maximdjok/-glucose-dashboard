@@ -1,6 +1,6 @@
 /* ES5-style client code for older Safari/iPad browsers. */
 (function () {
-  var APP_VERSION = '2027-01-01-layout-polish6';
+  var APP_VERSION = '2027-01-01-layout-polish7';
   var hourHand = document.getElementById('hourHand');
   var minuteHand = document.getElementById('minuteHand');
   var secondHand = document.getElementById('secondHand');
@@ -700,8 +700,9 @@
      fallback returned before assigning an orientation, so the cards stayed in
      the first-paint block flow: clock, weather, date, and only then glucose.
      That was safe from a blank page but unusable in landscape.  Keep the
-     conservative engine (no Grid, no viewport-unit math, no transform) and
-     place the four cards with explicit coordinates instead. */
+     conservative engine (no Grid, no viewport-unit math, and no transform on
+     the canvas itself) and place the four cards with explicit coordinates.
+     Small child transforms are used only for centering text stacks. */
   function legacySet(node, property, value) {
     if (!node || !node.style) return;
     try { node.style.setProperty(property, String(value), 'important'); }
@@ -801,17 +802,20 @@
         legacySet(meta, 'right', '12px'); legacySet(meta, 'top', '50%');
         legacySet(meta, 'bottom', 'auto'); legacySet(meta, 'display', 'block'); legacySet(meta, 'width', 'auto');
         legacySet(meta, 'margin', '0'); legacySet(meta, 'padding', '0'); legacySet(meta, 'border', '0');
-        legacySet(meta, 'transform', 'none'); legacySet(meta, '-webkit-transform', 'none');
+        /* Center the complete three-row stack around the card midpoint.  The
+           previous legacy pass set top:50% and then cancelled the transform,
+           leaving the whole column below center on iOS 9 Safari. */
+        legacySet(meta, 'transform', 'translateY(-50%)'); legacySet(meta, '-webkit-transform', 'translateY(-50%)');
         var metas = meta.getElementsByTagName('div'), k, small, strong;
         for (k = 0; k < metas.length; k++) {
-          legacySet(metas[k], 'display', 'block'); legacySet(metas[k], 'width', '100%'); legacySet(metas[k], 'margin', '0 0 6px');
+          legacySet(metas[k], 'display', 'block'); legacySet(metas[k], 'width', '100%'); legacySet(metas[k], 'margin', k === metas.length - 1 ? '0' : '0 0 12px');
           /* Reset the modern grid's opposing text alignment. On old Safari
              that rule leaves the label at the far right and its value at the
              far left. Keep each fact as one readable label/value row. */
           small = metas[k].getElementsByTagName('small')[0];
           strong = metas[k].getElementsByTagName('strong')[0];
-          if (small) { legacySet(small, 'display', 'inline-block'); legacySet(small, 'width', '55%'); legacySet(small, 'text-align', 'right'); legacySet(small, 'vertical-align', 'middle'); legacySet(small, 'white-space', 'nowrap'); }
-          if (strong) { legacySet(strong, 'display', 'inline-block'); legacySet(strong, 'width', '45%'); legacySet(strong, 'padding-left', '8px'); legacySet(strong, 'box-sizing', 'border-box'); legacySet(strong, 'text-align', 'left'); legacySet(strong, 'vertical-align', 'middle'); legacySet(strong, 'white-space', 'nowrap'); }
+          if (small) { legacySet(small, 'display', 'inline-block'); legacySet(small, 'width', '55%'); legacySet(small, 'font-size', '15px'); legacySet(small, 'line-height', '1.2'); legacySet(small, 'text-align', 'right'); legacySet(small, 'vertical-align', 'middle'); legacySet(small, 'white-space', 'nowrap'); }
+          if (strong) { legacySet(strong, 'display', 'inline-block'); legacySet(strong, 'width', '45%'); legacySet(strong, 'padding-left', '8px'); legacySet(strong, 'box-sizing', 'border-box'); legacySet(strong, 'font-size', '21px'); legacySet(strong, 'line-height', '1.2'); legacySet(strong, 'text-align', 'left'); legacySet(strong, 'vertical-align', 'middle'); legacySet(strong, 'white-space', 'nowrap'); }
         }
       }
     }
@@ -824,7 +828,7 @@
       if (week) {
         legacySet(week, 'display', 'block'); legacySet(week, 'width', '100%'); legacySet(week, 'margin-top', '10px'); legacySet(week, 'text-align', 'center'); legacySet(week, 'white-space', 'nowrap');
         var days = week.getElementsByTagName('span'), d;
-        for (d = 0; d < days.length; d++) { legacySet(days[d], 'display', 'inline-block'); legacySet(days[d], 'width', '13%'); legacySet(days[d], 'min-width', '0'); legacySet(days[d], 'margin', '0'); legacySet(days[d], 'padding', '4px 0'); legacySet(days[d], 'font-size', '12px'); legacySet(days[d], 'box-sizing', 'border-box'); }
+        for (d = 0; d < days.length; d++) { legacySet(days[d], 'display', 'inline-block'); legacySet(days[d], 'width', '13%'); legacySet(days[d], 'min-width', '0'); legacySet(days[d], 'margin', '0'); legacySet(days[d], 'padding', '5px 0'); legacySet(days[d], 'font-size', '15px'); legacySet(days[d], 'line-height', '1.1'); legacySet(days[d], 'box-sizing', 'border-box'); }
       }
       /* Center the date and weekday row as one group, not as two unrelated
          baselines.  Measure after the font sizes are applied so the same
@@ -859,7 +863,14 @@
       if (copy2) { legacySet(copy2, 'position', 'absolute'); legacySet(copy2, 'left', (glucoseW - valueW - 10) + 'px'); legacySet(copy2, 'right', '10px'); legacySet(copy2, 'top', '0'); legacySet(copy2, 'bottom', '0'); legacySet(copy2, 'width', valueW + 'px'); legacySet(copy2, 'min-width', '0'); legacySet(copy2, 'display', 'block'); legacySet(copy2, 'padding', '0'); legacySet(copy2, 'text-align', 'center'); }
       var refresh = glucose.querySelector('.refresh-label'), reading = glucose.querySelector('.reading-row'), readingValue = glucose.querySelector('.reading-row strong'), trend = glucose.querySelector('.trend');
       if (refresh) { legacySet(refresh, 'position', 'absolute'); legacySet(refresh, 'top', '4px'); legacySet(refresh, 'right', '0'); legacySet(refresh, 'display', 'block'); }
-      if (reading) { legacySet(reading, 'position', 'absolute'); legacySet(reading, 'left', '0'); legacySet(reading, 'right', '0'); legacySet(reading, 'top', Math.max(28, Math.round((glucoseH - 128) / 2)) + 'px'); legacySet(reading, 'display', 'block'); legacySet(reading, 'text-align', 'center'); legacySet(reading, 'white-space', 'normal'); }
+       if (reading) {
+         /* Center the actual value+trend row, not an estimated 128px band.
+            Measuring by percentage lets old Safari keep the group centered
+            when the font or the STOP/arrow state changes its height. */
+         legacySet(reading, 'position', 'absolute'); legacySet(reading, 'left', '0'); legacySet(reading, 'right', '0'); legacySet(reading, 'top', '50%');
+         legacySet(reading, 'height', 'auto'); legacySet(reading, 'display', 'block'); legacySet(reading, 'text-align', 'center'); legacySet(reading, 'white-space', 'normal');
+         legacySet(reading, 'transform', 'translateY(-50%)'); legacySet(reading, '-webkit-transform', 'translateY(-50%)');
+       }
       if (readingValue) { legacySet(readingValue, 'display', 'block'); legacySet(readingValue, 'width', '100%'); legacySet(readingValue, 'text-align', 'center'); legacySet(readingValue, 'font-size', Math.max(42, Math.min(78, Math.round(valueW * .42))) + 'px'); legacySet(readingValue, 'line-height', '.86'); }
       if (trend) { legacySet(trend, 'display', 'block'); legacySet(trend, 'vertical-align', 'middle'); legacySet(trend, 'width', '50px'); legacySet(trend, 'height', '50px'); legacySet(trend, 'line-height', '50px'); legacySet(trend, 'margin', '8px auto 0'); }
       var periods = glucose.querySelector('.periods');

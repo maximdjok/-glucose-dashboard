@@ -1,11 +1,11 @@
 /* Network-first navigation with a cached shell for offline reopening. */
-var SHELL_CACHE = 'glucose-dashboard-shell-layout-polish6';
+var SHELL_CACHE = 'glucose-dashboard-shell-layout-polish7';
 var SHELL = [
   '/',
   '/index.html',
-  '/legacy.css?v=layout-polish6',
-  '/styles-clock-weather-fix37.css?v=layout-polish6',
-  '/app-clock-weather-fix37.js?v=layout-polish6',
+  '/legacy.css?v=layout-polish7',
+  '/styles-clock-weather-fix37.css?v=layout-polish7',
+  '/app-clock-weather-fix37.js?v=layout-polish7',
   '/manifest.webmanifest',
   '/icon.svg?v=monitor1',
   '/icon-180.png?v=monitor1',
