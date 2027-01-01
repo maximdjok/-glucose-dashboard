@@ -1,4 +1,4 @@
-const APP_VERSION = '2027-01-01-layout-polish7';
+const APP_VERSION = '2027-01-01-layout-polish8';
 const DISCOVERY_INTERVAL_MS = 1000;
 const DEFAULT_INTERVAL_MS = 5 * 60 * 1000;
 const MIN_INTERVAL_MS = 60 * 1000;

@@ -4255,3 +4255,28 @@ html.old-ios-safari .dashboard-third:not([data-orientation]) > .glucose .glucose
   line-height: 1.1 !important;
   padding: 5px 1px !important;
 }
+
+/* Layout-polish8: the roomy desktop canvas has a shallow weather card.  The
+   shared -42px legacy position is correct for the taller compact iPad card,
+   but clips the cloud on a 1440x900 canvas.  Keep the icon inside the card in
+   the roomy layout while leaving the compact/legacy geometry untouched. */
+.dashboard-third[data-layout="roomy"][data-orientation="landscape"] > .weather-card .weather-icon {
+  bottom: 8px !important;
+  top: auto !important;
+  transform: scale(.62) !important;
+  -webkit-transform: scale(.62) !important;
+  transform-origin: left bottom !important;
+  -webkit-transform-origin: left bottom !important;
+}
+
+/* The desktop value column is only 149px high in the scaled canvas.  Its
+   value+trend group used all of that height, so the refresh label painted on
+   top of the number.  Scale the centred group as one unit; this preserves the
+   requested value-above-arrow composition and creates a clear band for the
+   refresh status without moving the group off the card centre. */
+.dashboard-third[data-layout="roomy"][data-orientation="landscape"] > .glucose .reading-row {
+  transform: scale(.72) !important;
+  -webkit-transform: scale(.72) !important;
+  transform-origin: center center !important;
+  -webkit-transform-origin: center center !important;
+}
