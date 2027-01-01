@@ -1,6 +1,6 @@
 /* ES5-style client code for older Safari/iPad browsers. */
 (function () {
-  var APP_VERSION = '2027-01-01-refresh-diagnostics6';
+  var APP_VERSION = '2027-01-01-refresh-diagnostics7';
   var hourHand = document.getElementById('hourHand');
   var minuteHand = document.getElementById('minuteHand');
   var secondHand = document.getElementById('secondHand');
@@ -235,6 +235,46 @@
     }
     return { items: result, hidden: hidden, hiddenItems: hiddenItems };
   }
+  /* Repeated SVG primitives (glucose dots, grid lines, weekday spans) are
+     useful as a count and a bounding box, but printing every primitive as a
+     separate 10px row makes the diagnostic screen impossible to photograph.
+     Keep the first/last object indexes and the shared geometry so the layout
+     remains actionable while the complete object set fits one viewport. */
+  function compactDiagnosticItems(items) {
+    var groups = [], byKey = {}, i, item, key, group, right, bottom;
+    for (i = 0; i < items.length; i++) {
+      item = items[i];
+      key = 'g|' + item.depth + '|' + item.token + '|' + item.parent + '|' + item.display + '|' + item.position + '|' + item.overflow + '|' + item.z + '|' + item.transform;
+      group = byKey[key];
+      if (!group) {
+        group = {
+          first: i + 1,
+          last: i + 1,
+          count: 0,
+          item: item,
+          minX: item.x,
+          minY: item.y,
+          maxX: item.x + item.w,
+          maxY: item.y + item.h,
+          sameSize: true,
+          firstItem: item,
+          lastItem: item
+        };
+        byKey[key] = group;
+        groups.push(group);
+      }
+      group.last = i + 1;
+      group.count++;
+      group.lastItem = item;
+      if (item.w !== group.firstItem.w || item.h !== group.firstItem.h) group.sameSize = false;
+      right = item.x + item.w; bottom = item.y + item.h;
+      if (item.x < group.minX) group.minX = item.x;
+      if (item.y < group.minY) group.minY = item.y;
+      if (right > group.maxX) group.maxX = right;
+      if (bottom > group.maxY) group.maxY = bottom;
+    }
+    return groups;
+  }
   function diagnosticWebGL() {
     var result = { available: false, vendor: '—', renderer: '—', version: '—', shading: '—' }, canvas, gl, info;
     try {
@@ -303,7 +343,7 @@
       }
     } catch (e2) {}
     var webgl = diagnosticWebGL(), rootRect = root && root.getBoundingClientRect ? root.getBoundingClientRect() : null;
-    var items = collectDiagnosticElements(root), env = [], layout = [], now = new Date();
+    var items = collectDiagnosticElements(root), groups = compactDiagnosticItems(items.items), env = [], layout = [], now = new Date();
     var timestamp = now.toISOString ? now.toISOString() : now.toString();
     var timezone = '';
     try { timezone = window.Intl && window.Intl.DateTimeFormat ? window.Intl.DateTimeFormat().resolvedOptions().timeZone : ''; } catch (e3) {}
@@ -331,16 +371,21 @@
     env.push('glucose: points=' + (latestData && latestData.points && latestData.points.length || 0) + ' current=' + (latestData && latestData.current && latestData.current.value !== null && typeof latestData.current.value !== 'undefined' ? latestData.current.value : '—') + ' ageMs=' + (latestData ? glucoseAgeMs(latestData) : '—') + ' period=' + selectedHours + 'h');
     env.push('poll: inFlight=' + diagnosticBool(glucoseRequestInFlight) + ' failures=' + glucoseConsecutiveFailures + ' lastRequest=' + diagnosticText(glucoseLastRequestAt, 20) + ' updated=' + diagnosticText(updatedLabel && updatedLabel.textContent, 60));
     layout.push('ОБЪЕКТЫ · каждый видимый id/class · x,y,w,h=экранные пиксели; d=глубина; p=родитель');
-    layout.push('count=' + items.items.length + ' hidden=' + items.hidden + ' root=' + (root ? diagnosticPath(root, root) : '—'));
+    layout.push('objects=' + items.items.length + ' groups=' + groups.length + ' hidden=' + items.hidden + ' root=' + (root ? diagnosticPath(root, root) : '—'));
     if (items.hiddenItems && items.hiddenItems.length) layout.push('hidden: ' + items.hiddenItems.join(', '));
-    for (var i = 0; i < items.items.length; i++) {
-      var item = items.items[i];
+    for (var i = 0; i < groups.length; i++) {
+      var group = groups[i], item = group.item;
       var extra = '';
       if (item.overflow !== 'visible') extra += ' ov=' + item.overflow;
       if (item.z !== 'auto') extra += ' z=' + item.z;
-      if (item.transform !== 'none') extra += ' tr=' + item.transform;
+      if (item.transform !== 'none') extra += ' tr=' + (item.depth < 2 ? item.transform : 'Y');
       if (item.depth < 2) extra += ' off=' + item.offset + ' scr=' + item.scroll;
-      layout.push('[' + (i + 1) + '] d' + item.depth + ' ' + diagnosticText(item.token.replace(/\.card\./g, '.').replace(/\.card$/g, '').replace('main.dashboard.dashboard-third', 'main.dashboard-third'), 70) + ' ' + item.x + ',' + item.y + ' ' + item.w + 'x' + item.h + ' ' + item.display + '/' + item.position + ' p=' + item.parent + extra);
+      var range = group.first === group.last ? '[' + group.first + ']' : '[' + group.first + '-' + group.last + ']';
+      var box = group.minX + ',' + group.minY + ' ' + diagnosticRound(group.maxX - group.minX) + 'x' + diagnosticRound(group.maxY - group.minY);
+      var size = group.sameSize ? group.firstItem.w + 'x' + group.firstItem.h : 'var';
+      var repeat = group.count > 1 ? ' ×' + group.count : '';
+      var samples = group.count > 1 ? ' first=' + group.firstItem.x + ',' + group.firstItem.y + ' last=' + group.lastItem.x + ',' + group.lastItem.y : '';
+      layout.push(range + ' d' + item.depth + ' ' + diagnosticText(item.token.replace(/\.card\./g, '.').replace(/\.card$/g, '').replace('main.dashboard.dashboard-third', 'main.dashboard-third'), 70) + repeat + ' box=' + box + ' each=' + size + ' ' + item.display + '/' + item.position + ' p=' + item.parent + extra + samples);
     }
     return { environment: env.join('\n'), layout: layout.join('\n'), count: items.items.length };
   }
@@ -376,7 +421,7 @@
       header.appendChild(title); header.appendChild(hint); header.appendChild(close);
       grid.style.position = 'absolute'; grid.style.left = '8px'; grid.style.right = '8px'; grid.style.top = '43px'; grid.style.bottom = '8px'; grid.style.display = 'table'; grid.style.width = 'calc(100% - 16px)'; grid.style.tableLayout = 'fixed';
       env.style.display = 'table-cell'; env.style.width = '42%'; env.style.height = '100%'; env.style.padding = '6px 8px 4px 2px'; env.style.boxSizing = 'border-box'; env.style.verticalAlign = 'top'; env.style.overflow = 'hidden'; env.style.whiteSpace = 'pre-wrap'; env.style.wordWrap = 'break-word'; env.style.fontFamily = 'Menlo,Consolas,monospace'; env.style.fontSize = '10px'; env.style.lineHeight = '1.16'; env.style.color = '#fff'; env.style.margin = '0';
-      layout.style.display = 'table-cell'; layout.style.width = '58%'; layout.style.height = '100%'; layout.style.padding = '6px 2px 4px 8px'; layout.style.boxSizing = 'border-box'; layout.style.verticalAlign = 'top'; layout.style.overflow = 'hidden'; layout.style.whiteSpace = 'pre'; layout.style.fontFamily = 'Menlo,Consolas,monospace'; layout.style.fontSize = '10px'; layout.style.lineHeight = '1.08'; layout.style.color = '#eaf7ff'; layout.style.margin = '0';
+      layout.style.display = 'table-cell'; layout.style.width = '58%'; layout.style.height = '100%'; layout.style.padding = '6px 2px 4px 8px'; layout.style.boxSizing = 'border-box'; layout.style.verticalAlign = 'top'; layout.style.overflow = 'hidden'; layout.style.whiteSpace = 'pre-wrap'; layout.style.wordWrap = 'break-word'; layout.style.fontFamily = 'Menlo,Consolas,monospace'; layout.style.fontSize = '10px'; layout.style.lineHeight = '1.08'; layout.style.color = '#eaf7ff'; layout.style.margin = '0';
       grid.appendChild(env); grid.appendChild(layout); panel.appendChild(header); panel.appendChild(grid); overlay.appendChild(panel); document.body.appendChild(overlay);
       overlay.onclick = function (event) { if (event && event.target === overlay) closeDiagnosticOverlay(); };
       diagnosticsOverlay = overlay; diagnosticsEnvironment = env; diagnosticsLayout = layout;
