@@ -1,11 +1,11 @@
 /* Network-first navigation with a cached shell for offline reopening. */
-var SHELL_CACHE = 'glucose-dashboard-shell-ui-fix7';
+var SHELL_CACHE = 'glucose-dashboard-shell-refresh-diagnostics1';
 var SHELL = [
   '/',
   '/index.html',
-  '/legacy.css?v=ui-fix7',
-  '/styles-clock-weather-fix37.css?v=ui-fix7',
-  '/app-clock-weather-fix37.js?v=ui-fix7',
+  '/legacy.css?v=refresh-diagnostics1',
+  '/styles-clock-weather-fix37.css?v=refresh-diagnostics1',
+  '/app-clock-weather-fix37.js?v=refresh-diagnostics1',
   '/manifest.webmanifest',
   '/icon.svg?v=monitor1',
   '/icon-180.png?v=monitor1',
@@ -42,4 +42,3 @@ self.addEventListener('fetch', function (event) {
     });
   }));
 });
-

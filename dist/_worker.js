@@ -5,6 +5,7 @@ const MIN_INTERVAL_MS = 60 * 1000;
 const MAX_INTERVAL_MS = 15 * 60 * 1000;
 const FIRST_RETRY_INTERVAL_MS = 15 * 1000;
 const BACKOFF_INTERVAL_MS = 60 * 1000;
+const UPSTREAM_TIMEOUT_MS = 12 * 1000;
 const GLUCOSE_CACHE_KEY = new Request('https://glucose-dashboard-cache.internal/api/glucose');
 const GLUCOSE_HISTORY_KEY = 'glucose-history-v1';
 const HISTORY_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -182,6 +183,10 @@ function responsePayload(now, cached, refreshError) {
     stale,
     cached: !!cached,
     refreshError: !!refreshError,
+    // A stale sensor reading and a failed transport are different states. The
+    // client uses this flag to reserve the red STOP indicator for a real
+    // connectivity failure, not for a delayed Gluroo sample.
+    transportOk: !refreshError,
     serverNow: now,
     fetchedAt: glucoseState.fetchedAt,
     latestTime: glucoseState.latestTime,
@@ -308,11 +313,19 @@ async function fetchGlucoseFromGluroo(env) {
   const apiUrl = `${env.GLUROO_URL.replace(/\/$/, '')}/api/v1/entries.json?count=730`;
   const startedAt = Date.now();
   let response;
+  let controller = null;
+  let timeoutId = null;
   try {
-    response = await fetch(apiUrl, { headers });
+    if (typeof AbortController !== 'undefined') {
+      controller = new AbortController();
+      timeoutId = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
+    }
+    response = await fetch(apiUrl, controller ? { headers, signal: controller.signal } : { headers });
   } catch (error) {
-    await storeServerLog(env, 'gluroo-fetch-error', { stage: 'network', durationMs: Date.now() - startedAt, error: String(error && error.message || error).slice(0, 120) });
+    await storeServerLog(env, 'gluroo-fetch-error', { stage: controller && controller.signal.aborted ? 'timeout' : 'network', durationMs: Date.now() - startedAt, timeoutMs: UPSTREAM_TIMEOUT_MS, error: String(error && error.message || error).slice(0, 120) });
     throw error;
+  } finally {
+    if (timeoutId) clearTimeout(timeoutId);
   }
   if (!response.ok) {
     await storeServerLog(env, 'gluroo-fetch-error', { stage: 'http', status: response.status, durationMs: Date.now() - startedAt });
@@ -383,6 +396,12 @@ async function getGlucose(env) {
     return jsonResponse(responsePayload(now, true, false));
   }
   if (glucoseState.inFlight) {
+    // Do not make every dashboard wait for the one upstream poll. A slow
+    // Gluroo response used to hold old Safari XHRs until their 30-second
+    // timeout, which looked like a lost connection and produced STOP. Return
+    // the last known state immediately while the poller continues in the
+    // original request.
+    if (glucoseState.payload) return jsonResponse(responsePayload(now, true, false));
     try {
       await glucoseState.inFlight;
       return jsonResponse(responsePayload(Date.now(), true, false));

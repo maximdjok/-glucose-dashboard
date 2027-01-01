@@ -1,6 +1,6 @@
 /* ES5-style client code for older Safari/iPad browsers. */
 (function () {
-  var APP_VERSION = '2026-12-29-ui-fix7';
+  var APP_VERSION = '2027-01-01-refresh-diagnostics1';
   var hourHand = document.getElementById('hourHand');
   var minuteHand = document.getElementById('minuteHand');
   var secondHand = document.getElementById('secondHand');
@@ -93,6 +93,12 @@
   var clientLogEvents = [];
   var clientLogFlushTimer = null;
   var clientLogDebounceTimer = null;
+  var glucoseRequestInFlight = false;
+  var glucoseLastRequestAt = 0;
+  var glucoseLastResponseAt = 0;
+  var glucoseLastScheduledAt = 0;
+  var glucoseConsecutiveFailures = 0;
+  var GLUCOSE_STALE_AFTER_MS = 15 * 60 * 1000;
 
   function getClientLogId() {
     var key = 'glucoseDashboard.clientLogId', value = null;
@@ -179,6 +185,7 @@
       latestAgeMs: ageMs,
       stale: !!(data && data.stale),
       refreshError: !!(data && data.refreshError),
+      transportOk: data ? data.transportOk !== false : false,
       noData: !!(data && data.noData),
       pollPhase: data && data.pollPhase || '',
       nextPollMs: data && isFinite(Number(data.nextPollMs)) ? Number(data.nextPollMs) : null,
@@ -719,14 +726,22 @@
   }
   function requestJson(path, done) {
     var xhr = new XMLHttpRequest(), finished = false, startedAt = new Date().getTime(), endpoint = String(path || '').split('?')[0];
-    xhr.open('GET', path, true); xhr.setRequestHeader('Cache-Control', 'no-cache'); xhr.timeout = 30000;
+    try {
+      xhr.open('GET', path, true); xhr.setRequestHeader('Cache-Control', 'no-cache'); xhr.timeout = 30000;
+    } catch (openError) {
+      recordClientEvent('request', { endpoint: endpoint, ok: false, status: 0, durationMs: new Date().getTime() - startedAt, error: String(openError && openError.message || openError).slice(0, 80), online: navigator.onLine !== false });
+      done(openError);
+      return;
+    }
     function finish(err, value) {
       if (finished) return; finished = true;
-      recordClientEvent('request', { endpoint: endpoint, ok: !err, status: xhr.status || 0, durationMs: new Date().getTime() - startedAt, error: err ? String(err.message || err).slice(0, 80) : '' });
+      recordClientEvent('request', { endpoint: endpoint, ok: !err, status: xhr.status || 0, durationMs: new Date().getTime() - startedAt, error: err ? String(err.message || err).slice(0, 80) : '', online: navigator.onLine !== false, visibility: document.visibilityState || (document.hidden ? 'hidden' : 'visible') });
       done(err, value);
     }
     xhr.onreadystatechange = function () { if (xhr.readyState === 4) { if (xhr.status >= 200 && xhr.status < 300) { try { finish(null, JSON.parse(xhr.responseText)); } catch (e) { finish(e); } } else finish(new Error('request failed')); } };
     xhr.ontimeout = function () { finish(new Error('request timeout')); };
+    xhr.onerror = function () { finish(new Error('network error')); };
+    xhr.onabort = function () { finish(new Error('request aborted')); };
     xhr.send(null);
   }
   function readStoredJson(key) {
@@ -935,7 +950,7 @@
     if (glucoseValue2) { glucoseValue2.textContent = '—'; glucoseValue2.className = 'no-data-reading'; }
     if (glucoseText2) { glucoseText2.textContent = '—'; glucoseText2.className = 'trend-dial-value no-data-reading'; }
     if (glucoseTrend2) glucoseTrend2.setAttribute('aria-label', 'в Gluroo нет данных');
-    if (trendStop2) trendStop2.style.display = 'block';
+    if (trendStop2) trendStop2.style.display = 'none';
     updatedLabel.textContent = 'нет данных';
     renderChart(empty);
     mirrorThirdDashboard();
@@ -957,6 +972,22 @@
     latestData = data; setGlucoseOffline(false); renderChart(data);
     if (!cached) { var d = moscowDate(); updatedLabel.textContent = pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()); }
   }
+  function glucoseAgeMs(data) {
+    var latest = data && Number(data.latestTime || (data.current && data.current.time));
+    return isFinite(latest) && latest > 0 ? Math.max(0, new Date().getTime() - latest) : null;
+  }
+  function hasUsableGlucose(data) {
+    return !!(data && data.current && glucoseNumber(data.current.value) !== null);
+  }
+  function markGlucoseStale(data, ageMs) {
+    if (!hasUsableGlucose(data)) return;
+    setGlucoseOffline(false);
+    glucoseValue.className = 'stale-reading';
+    if (glucoseValue2) glucoseValue2.className = 'stale-reading';
+    if (glucoseText2) glucoseText2.className = 'trend-dial-value stale-reading';
+    if (trendStop2) trendStop2.style.display = 'none';
+    updatedLabel.textContent = ageMs !== null && ageMs >= GLUCOSE_STALE_AFTER_MS ? 'нет новых данных' : 'проверка обновления';
+  }
   function applyWeatherData(data) {
     if (!data) return;
     var temp = (data.temperature > 0 ? '+' : '') + data.temperature + '°', feels = (data.feelsLike > 0 ? '+' : '') + data.feelsLike + '°', windText = data.wind + ' км/ч';
@@ -970,8 +1001,10 @@
     cachedGlucose = normaliseGlucoseData(cachedGlucose, null);
     if (cachedGlucose && cachedGlucose.current && glucoseNumber(cachedGlucose.current.value) !== null) {
       applyGlucoseData(cachedGlucose, true);
-      setGlucoseOffline(true);
-      updatedLabel.textContent = 'нет связи';
+      var cachedAgeMs = glucoseAgeMs(cachedGlucose);
+      if (navigator.onLine === false) setGlucoseOffline(true);
+      else if (cachedAgeMs !== null && cachedAgeMs >= GLUCOSE_STALE_AFTER_MS) markGlucoseStale(cachedGlucose, cachedAgeMs);
+      else updatedLabel.textContent = 'проверка обновления';
       renderChart(cachedGlucose);
     }
     if (cachedWeather) applyWeatherData(cachedWeather);
@@ -983,31 +1016,51 @@
     /* The server sends an absolute schedule; the client only wakes when the
        shared server cache says a new Gluroo read may be useful. */
     wait = Math.max(1000, Math.min(wait, 10 * 60 * 1000));
+    glucoseLastScheduledAt = new Date().getTime() + wait;
+    recordClientEvent('glucose-scheduled', { delayMs: wait, dueAt: glucoseLastScheduledAt, online: navigator.onLine !== false, visibility: document.visibilityState || (document.hidden ? 'hidden' : 'visible') });
     glucosePollTimer = window.setTimeout(loadGlucose, wait);
   }
-  function loadGlucose() {
+  function loadGlucose(trigger) {
+    if (glucoseRequestInFlight) {
+      recordClientEvent('glucose-refresh-skipped', { reason: 'request-in-flight', trigger: trigger || 'timer' });
+      return;
+    }
+    var requestStartedAt = new Date().getTime();
+    glucoseRequestInFlight = true;
+    glucoseLastRequestAt = requestStartedAt;
+    recordClientEvent('glucose-refresh-start', { trigger: trigger || 'timer', timerDriftMs: glucoseLastScheduledAt ? requestStartedAt - glucoseLastScheduledAt : null, online: navigator.onLine !== false, visibility: document.visibilityState || (document.hidden ? 'hidden' : 'visible') });
     requestJson('/api/glucose?client=' + new Date().getTime(), function (err, data) {
+      glucoseRequestInFlight = false;
       data = normaliseGlucoseData(data, latestData);
       if (err || !data || !data.current || glucoseNumber(data.current.value) === null) {
-        if (latestData && latestData.current && glucoseNumber(latestData.current.value) !== null) { updatedLabel.textContent = 'нет связи'; setGlucoseOffline(true); renderChart(latestData); }
+        glucoseConsecutiveFailures += 1;
+        var fallbackAgeMs = glucoseAgeMs(latestData), actualOffline = navigator.onLine === false;
+        if (hasUsableGlucose(latestData)) {
+          if (actualOffline) { updatedLabel.textContent = 'нет связи'; setGlucoseOffline(true); }
+          else if (fallbackAgeMs !== null && fallbackAgeMs >= GLUCOSE_STALE_AFTER_MS) markGlucoseStale(latestData, fallbackAgeMs);
+          else setGlucoseOffline(false);
+          renderChart(latestData);
+        }
         else showGlucoseNoData({ points: [], current: { value: null, noData: true } });
-        recordClientEvent('glucose-unavailable', { reason: err ? String(err.message || err).slice(0, 80) : 'empty-response' });
+        recordClientEvent('glucose-unavailable', { reason: err ? String(err.message || err).slice(0, 80) : 'empty-response', actualOffline: actualOffline, fallbackAgeMs: fallbackAgeMs, consecutiveFailures: glucoseConsecutiveFailures, durationMs: new Date().getTime() - requestStartedAt, visibility: document.visibilityState || (document.hidden ? 'hidden' : 'visible') });
         queueClientLogFlush(30000);
         scheduleGlucosePoll(15000); return;
       }
+      glucoseConsecutiveFailures = 0;
+      glucoseLastResponseAt = new Date().getTime();
       writeStoredJson('glucoseDashboard.glucose', data);
-    recordGlucoseResponse(data);
-    /* `cached` means the shared server cache was reused, not that the reading
-       is stale. Only an explicit refresh error/stale flag should gray out the
-       current reading and show the offline warning. */
-    applyGlucoseData(data, false);
-    var latestAgeMs = data.latestTime ? Math.max(0, new Date().getTime() - Number(data.latestTime)) : Infinity;
-    var materiallyStale = !!data.stale || latestAgeMs > 15 * 60 * 1000;
-    if (materiallyStale) {
-      updatedLabel.textContent = 'нет связи';
-      setGlucoseOffline(true);
-      recordClientEvent('glucose-stale', { refreshError: !!data.refreshError, ageMs: isFinite(latestAgeMs) ? latestAgeMs : null });
-    } else if (data.refreshError) {
+      recordGlucoseResponse(data);
+      /* `cached` means the shared server cache was reused, not that the reading
+         is stale. A stale sensor reading is not the same as a lost browser
+         connection, so never show STOP for it while transport is available. */
+      applyGlucoseData(data, false);
+      var latestAgeMs = glucoseAgeMs(data);
+      var materiallyStale = !!data.stale || (latestAgeMs !== null && latestAgeMs > GLUCOSE_STALE_AFTER_MS);
+      if (materiallyStale) {
+        if (navigator.onLine === false || data.transportOk === false) { updatedLabel.textContent = 'нет связи'; setGlucoseOffline(true); }
+        else markGlucoseStale(data, latestAgeMs);
+        recordClientEvent('glucose-stale', { refreshError: !!data.refreshError, transportOk: data.transportOk !== false, ageMs: latestAgeMs, online: navigator.onLine !== false });
+      } else if (data.refreshError) {
       /* Gluroo can miss one refresh while the cached point is still current.
          Keep the reading and trend usable, but leave a diagnostic trail. */
       recordClientEvent('glucose-refresh-warning', { ageMs: isFinite(latestAgeMs) ? latestAgeMs : null });
@@ -1015,11 +1068,9 @@
     /* Follow the absolute schedule chosen by the shared worker. This keeps
        discovery/retry polling fast and lets every client wake just after the
        expected Dexcom update instead of inventing its own five-minute timer. */
-    var nextDelay = Number(data.nextPollMs);
-    if (!isFinite(nextDelay) || nextDelay <= 0) {
-      nextDelay = Number(data.nextPollAt) - new Date().getTime();
-    }
-    scheduleGlucosePoll(nextDelay);
+      var nextDelay = Number(data.nextPollMs);
+      if (!isFinite(nextDelay) || nextDelay <= 0) nextDelay = Number(data.nextPollAt) - new Date().getTime();
+      scheduleGlucosePoll(nextDelay);
     });
   }
   function loadWeather() { requestJson('/api/weather', function (err, data) { if (err || !data) return; writeStoredJson('glucoseDashboard.weather', data); applyWeatherData(data); }); }
@@ -1055,9 +1106,29 @@
   scheduleViewportFit(); setupWakeLock();
   window.addEventListener('resize', scheduleViewportFit);
   window.addEventListener('orientationchange', scheduleViewportFit);
-  window.addEventListener('pageshow', scheduleViewportFit);
+  window.addEventListener('pageshow', function () {
+    scheduleViewportFit();
+    if (!document.hidden) {
+      recordClientEvent('page-resume', { online: navigator.onLine !== false });
+      scheduleGlucosePoll(0);
+    }
+  });
   window.addEventListener('focus', scheduleViewportFit);
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) scheduleViewportFit(); });
+  window.addEventListener('online', function () {
+    recordClientEvent('network-online', {});
+    scheduleGlucosePoll(0);
+  });
+  window.addEventListener('offline', function () {
+    recordClientEvent('network-offline', {});
+    if (hasUsableGlucose(latestData)) { updatedLabel.textContent = 'нет связи'; setGlucoseOffline(true); renderChart(latestData); }
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) {
+      scheduleViewportFit();
+      recordClientEvent('visibility-resume', { online: navigator.onLine !== false });
+      scheduleGlucosePoll(0);
+    }
+  });
   updateClock(); setupDashboardSwitching(); restoreStoredData(); setInterval(updateClock, 1000); if (!latestData) renderChart({ points: [] });
   /* Glucose is the first network task after the initial paint.  Weather and
      maintenance tasks follow in separate turns so a slow request cannot keep
@@ -1096,4 +1167,3 @@
   }
   setChartPeriod(3);
 }());
-
