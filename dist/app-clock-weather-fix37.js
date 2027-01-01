@@ -1,6 +1,6 @@
 /* ES5-style client code for older Safari/iPad browsers. */
 (function () {
-  var APP_VERSION = '2027-01-01-refresh-diagnostics1';
+  var APP_VERSION = '2027-01-01-refresh-diagnostics2';
   var hourHand = document.getElementById('hourHand');
   var minuteHand = document.getElementById('minuteHand');
   var secondHand = document.getElementById('secondHand');
@@ -51,8 +51,13 @@
   var userAgent = navigator.userAgent || '';
   /* iOS 9 Safari can preserve an unknown display value in CSSStyleDeclaration
      even though it cannot render that layout. Never select Grid on that engine. */
-  var oldIosSafari = /(?:iPad|iPhone).*?(?:OS|CPU OS) (?:5|6|7|8|9|10)_/i.test(userAgent) &&
-    /Safari/i.test(userAgent) && !/CriOS|FxiOS|EdgiOS/i.test(userAgent);
+  var oldIosSafari = /(?:iPad|iPhone|iPod).*?(?:OS|CPU OS) (?:5|6|7|8|9|10)_/i.test(userAgent) &&
+    /AppleWebKit/i.test(userAgent) && !/CriOS|FxiOS|EdgiOS/i.test(userAgent);
+  /* iOS 9/10 Safari can render the page but intermittently leaves a dynamic
+     GET XHR open until its timeout.  The same origin accepts POST and the
+     beacon endpoint proves that this transport works on those devices. */
+  var legacyApiTransport = /(?:iPad|iPhone|iPod).*?(?:OS|CPU OS) (?:5|6|7|8|9|10)_/i.test(userAgent) &&
+    /AppleWebKit/i.test(userAgent);
   var touchAppleDevice = /(?:iPad|iPhone|iPod)/i.test(userAgent) ||
     (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1);
   var gridSupported = false;
@@ -725,24 +730,37 @@
     }
   }
   function requestJson(path, done) {
-    var xhr = new XMLHttpRequest(), finished = false, startedAt = new Date().getTime(), endpoint = String(path || '').split('?')[0];
-    try {
-      xhr.open('GET', path, true); xhr.setRequestHeader('Cache-Control', 'no-cache'); xhr.timeout = 30000;
-    } catch (openError) {
-      recordClientEvent('request', { endpoint: endpoint, ok: false, status: 0, durationMs: new Date().getTime() - startedAt, error: String(openError && openError.message || openError).slice(0, 80), online: navigator.onLine !== false });
-      done(openError);
-      return;
+    var endpoint = String(path || '').split('?')[0];
+    var useLegacyTransport = legacyApiTransport && /^\/api\/(?:glucose|weather|version)$/.test(endpoint);
+    var firstMethod = useLegacyTransport ? 'POST' : 'GET';
+    function attempt(method, allowFallback) {
+      var xhr = new XMLHttpRequest(), finished = false, startedAt = new Date().getTime();
+      try {
+        xhr.open(method, path, true);
+        /* Avoid the custom cache header on old WebKit.  Glucose already has a
+           cache-busting query; weather/version are refreshed by the server's
+           no-store/short-cache policy and do not need a forbidden header. */
+        if (!useLegacyTransport) xhr.setRequestHeader('Cache-Control', 'no-cache');
+        xhr.timeout = useLegacyTransport ? 12000 : 15000;
+      } catch (openError) {
+        recordClientEvent('request', { endpoint: endpoint, method: method, ok: false, status: 0, durationMs: new Date().getTime() - startedAt, error: String(openError && openError.message || openError).slice(0, 80), online: navigator.onLine !== false });
+        if (allowFallback) { window.setTimeout(function () { attempt('GET', false); }, 250); return; }
+        done(openError);
+        return;
+      }
+      function finish(err, value) {
+        if (finished) return; finished = true;
+        recordClientEvent('request', { endpoint: endpoint, method: method, ok: !err, status: xhr.status || 0, durationMs: new Date().getTime() - startedAt, error: err ? String(err.message || err).slice(0, 80) : '', online: navigator.onLine !== false, visibility: document.visibilityState || (document.hidden ? 'hidden' : 'visible') });
+        if (err && allowFallback) { window.setTimeout(function () { attempt('GET', false); }, 250); return; }
+        done(err, value);
+      }
+      xhr.onreadystatechange = function () { if (xhr.readyState === 4) { if (xhr.status >= 200 && xhr.status < 300) { try { finish(null, JSON.parse(xhr.responseText)); } catch (e) { finish(e); } } else finish(new Error('request failed')); } };
+      xhr.ontimeout = function () { finish(new Error('request timeout')); };
+      xhr.onerror = function () { finish(new Error('network error')); };
+      xhr.onabort = function () { finish(new Error('request aborted')); };
+      xhr.send(null);
     }
-    function finish(err, value) {
-      if (finished) return; finished = true;
-      recordClientEvent('request', { endpoint: endpoint, ok: !err, status: xhr.status || 0, durationMs: new Date().getTime() - startedAt, error: err ? String(err.message || err).slice(0, 80) : '', online: navigator.onLine !== false, visibility: document.visibilityState || (document.hidden ? 'hidden' : 'visible') });
-      done(err, value);
-    }
-    xhr.onreadystatechange = function () { if (xhr.readyState === 4) { if (xhr.status >= 200 && xhr.status < 300) { try { finish(null, JSON.parse(xhr.responseText)); } catch (e) { finish(e); } } else finish(new Error('request failed')); } };
-    xhr.ontimeout = function () { finish(new Error('request timeout')); };
-    xhr.onerror = function () { finish(new Error('network error')); };
-    xhr.onabort = function () { finish(new Error('request aborted')); };
-    xhr.send(null);
+    attempt(firstMethod, useLegacyTransport);
   }
   function readStoredJson(key) {
     try { var raw = window.localStorage.getItem(key); return raw ? JSON.parse(raw) : null; } catch (e) { return null; }
@@ -1057,7 +1075,10 @@
       var latestAgeMs = glucoseAgeMs(data);
       var materiallyStale = !!data.stale || (latestAgeMs !== null && latestAgeMs > GLUCOSE_STALE_AFTER_MS);
       if (materiallyStale) {
-        if (navigator.onLine === false || data.transportOk === false) { updatedLabel.textContent = 'нет связи'; setGlucoseOffline(true); }
+        /* transportOk describes the Gluroo/worker leg, not the browser's
+           connection.  A failed upstream refresh must never turn into a red
+           STOP while this browser is online and has a usable reading. */
+        if (navigator.onLine === false) { updatedLabel.textContent = 'нет связи'; setGlucoseOffline(true); }
         else markGlucoseStale(data, latestAgeMs);
         recordClientEvent('glucose-stale', { refreshError: !!data.refreshError, transportOk: data.transportOk !== false, ageMs: latestAgeMs, online: navigator.onLine !== false });
       } else if (data.refreshError) {
