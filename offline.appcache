@@ -1,12 +1,12 @@
 CACHE MANIFEST
-# glucose-dashboard offline shell refresh-diagnostics1
+# glucose-dashboard offline shell refresh-diagnostics2
 
 CACHE:
 /
 /index.html
-/legacy.css?v=refresh-diagnostics1
-/styles-clock-weather-fix37.css?v=refresh-diagnostics1
-/app-clock-weather-fix37.js?v=refresh-diagnostics1
+/legacy.css?v=refresh-diagnostics2
+/styles-clock-weather-fix37.css?v=refresh-diagnostics2
+/app-clock-weather-fix37.js?v=refresh-diagnostics2
 /manifest.webmanifest
 /icon.svg?v=monitor1
 /icon-180.png?v=monitor1
