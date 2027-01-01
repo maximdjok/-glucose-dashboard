@@ -1,14 +1,33 @@
 var UPSTREAM = 'https://glucose-dashboard-buz.pages.dev/api/glucose';
+var UPSTREAM_TIMEOUT_MS = 15000;
+
+async function fetchUpstream() {
+  var controller = null, timer = null;
+  try {
+    if (typeof AbortController !== 'undefined') {
+      controller = new AbortController();
+      timer = setTimeout(function () { controller.abort(); }, UPSTREAM_TIMEOUT_MS);
+    }
+    return await fetch(UPSTREAM, controller ? {
+      cache: 'no-store',
+      headers: { 'cache-control': 'no-cache' },
+      signal: controller.signal
+    } : {
+      cache: 'no-store',
+      headers: { 'cache-control': 'no-cache' }
+    });
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
 
 module.exports = async function (req, res) {
+  var startedAt = new Date().getTime();
   try {
     // Vercel must not serve an old API response from its CDN. The shared
     // cache lives in the Cloudflare worker, which is also the only layer
     // allowed to decide when Gluroo should be queried.
-    var response = await fetch(UPSTREAM, {
-      cache: 'no-store',
-      headers: { 'cache-control': 'no-cache' }
-    });
+    var response = await fetchUpstream();
     var data = await response.json();
     data = data && typeof data === 'object' ? data : {};
     var points = Array.isArray(data.points) ? data.points : [];
@@ -59,6 +78,20 @@ module.exports = async function (req, res) {
     data.cached = !!data.cached;
     data.refreshError = !!data.refreshError;
     data.stale = !!data.stale;
+    data.transportOk = data.transportOk !== false;
+    var latestAgeMs = latestTime > 0 ? Math.max(0, now - latestTime) : null;
+    console.log('glucose-api', JSON.stringify({
+      status: response.status,
+      durationMs: new Date().getTime() - startedAt,
+      pointCount: points.length,
+      latestAgeMs: latestAgeMs,
+      stale: !!data.stale,
+      refreshError: !!data.refreshError,
+      transportOk: data.transportOk,
+      cached: !!data.cached,
+      pollPhase: data.pollPhase || '',
+      nextPollMs: Number(data.nextPollMs) || null
+    }));
     var body = JSON.stringify(data);
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0');
     res.setHeader('CDN-Cache-Control', 'no-store');
@@ -66,6 +99,11 @@ module.exports = async function (req, res) {
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.status(response.status).send(body);
   } catch (error) {
+    console.error('glucose-api-error', JSON.stringify({
+      durationMs: new Date().getTime() - startedAt,
+      timeoutMs: UPSTREAM_TIMEOUT_MS,
+      error: String(error && error.message || error).slice(0, 160)
+    }));
     res.status(502).json({ error: 'Glucose upstream unavailable' });
   }
 };
